@@ -2,6 +2,20 @@
 
 **SimpleLock by ZoeyKL**
 
+## 1.8.1 — Red & black wallpaper
+
+- Replaced the bundled Red & black wallpaper in Classic and Glass with the updated red honeycomb artwork, including the diagonal metallic trim.
+- Optimized the new wallpaper to a 56 KB WebP at 765 × 1,360 pixels.
+
+## 1.8 — Glass alignment, flip clock, and preset wallpapers
+
+- Centered the Glass slider within the visible footer. The layout uses the visible navigation inset so a hidden navigation bar leaves no extra space below the slider.
+- Set the default clock position to the midpoint of the pane below the status bar. Moved the optional ICE button above the footer on the Glass lock face.
+- Added a toggleable left-to-right shimmer for the slider caption.
+- Added a Flip clock style with animated split cards and controls for the card tint and edge color.
+- Extended the Red & black, Lavender & dark grey, and Neutral greys presets to Glass. Each preset includes a matching wallpaper, also selectable in the wallpaper editor. A custom wallpaper takes priority.
+- Included preset wallpaper selection, flip clock settings, and the slider shimmer toggle in theme import and export.
+
 ## 1.7.1 — Glass alignment, status bar, and battery fill
 
 - Centered the slider caption horizontally and vertically in the full channel. It stays in place while the handle moves.
