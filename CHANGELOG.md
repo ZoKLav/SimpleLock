@@ -1,40 +1,87 @@
 # Changelog
 
-Release history for SimpleLock, including the original Slidewake build.
+**SimpleLock by ZoeyKL**
+
+## 1.7.1 — Glass alignment, status bar, and battery fill
+
+- Centered the slider caption horizontally and vertically in the full channel. It stays in place while the handle moves.
+- Aligned the clock and date by their visible text bounds. Their vertical positions use the clock area below the status bar.
+- Added a display-only, cutout-aware status bar, enabled by default. It shows battery percentage and charging state, plus a count of active, dismissible notifications when notification access is enabled.
+- Added status bar visibility, height, tint, and foreground color controls under **Header and clock**. Theme archives include these settings.
+- Divided the large charging meter into ten sections. The fill advances in 1% steps, with seams only at the 10% boundaries.
+
+## 1.7 — Glass customization and theme sharing
+
+- Added independent height, tint, edge color, and transparency controls for the Glass header and footer. Full transparency hides the glass surfaces while keeping the clock, date, and slider visible.
+- Gave the slider channel its own background image picker and opacity control, with Crop, Fit, and Stretch scaling. The lock-screen wallpaper uses a separate image setting.
+- Added independent round and rectangle shapes for the channel and handle. The slider editor also controls channel size and position, handle size, colors, and caption text and size.
+- Added clock font selection, time and date formats, and size, position, and color controls for the clock and date.
+- Added battery visibility, width, height, position, casing and fill colors, and a wallpaper dimming control for charging. Added PIN panel dimensions and color controls for the panel, keys, and ICE button.
+- Added previews and section resets to the Glass editors. Theme import and export now include Glass settings and the slider channel image.
+
+## 1.6.2 — Glass header, footer, and segmented battery
+
+- Added full-width housings for the clock and date at the top and the recessed slider at the bottom.
+- Made the charging battery case taller, with body proportions of about 1.8 to 1 excluding the terminal. The meter used 100 individual bars, one per percentage point.
+- Dimmed the wallpaper between the header and footer while plugged in to improve battery contrast.
+
+## 1.6.1 — In-place updates and wired USB restore
+
+- Separated the app-update and boot paths. Updating in place now respects the current lock state, including when the phone is awake and unlocked.
+- Restored previously enabled USB debugging before reapplying the saved USB mode. The restore waits for Android to pick up the debugging change, checks the applied USB mode, and retries once if needed.
+- Sent an explicit stop signal to the root helpers at unlock. An interrupted USB restore gets one recovery attempt using the saved state.
+
+## 1.6 — Frosted Glass and a new charging display
+
+- Reworked Glass with a frosted clock panel, a recessed metal slider, a polished round handle, and layered glass PIN keys.
+- Frosted surfaces sample a blurred copy of the selected wallpaper in place. Added a blue-green aurora default for Glass when a wallpaper image is unset.
+- Rebuilt the charging battery with a chrome case, highlights, a reflection, and a continuous fill tied to the battery percentage. Added a compact display for layouts with limited space.
+
+## 1.5 — Dedicated Glass layout and wired USB restrictions
+
+- Rebuilt Glass as a dedicated layout with a centered clock and date, matching slider and PIN pad, a compact battery percentage when unplugged, and a larger meter when plugged in. The layout shared the wallpaper picker and scaling controls with Classic.
+- Added the opt-in **Restrict wired USB while locked** setting under **Root**. On compatible devices, it switches the wired port to charging mode, pauses wired ADB, and temporarily suspends the configured unlocked USB mode.
+- On unlock, the USB helper restores the previous USB mode or the saved unlocked default. It restores wired debugging when it was enabled before locking.
+- Added a restore record and watchdog for USB settings so the helper can restore them if the lock process exits or its heartbeat stops.
+
+## 1.4 — First Glass style and battery meter
+
+- Added the **Glass** lock-screen style with a beveled slider, glossy PIN controls, and a cool glass palette. Added the Classic and Glass selector under **Customize appearance**.
+- Added a live segmented battery meter with separate charging, plugged-in, full, and unplugged states. The preview shows a sample charge.
+- Added battery visibility, position, size, charge color, and rim controls. Theme archives can carry the active style and battery appearance.
 
 ## 1.3.1 — Settings scroll position
 
-- Preserved the scroll position on the current Settings page when toggling an option or saving an edit refreshes the page.
-- Restored the saved position after Android recreates the Settings activity. Navigation to a different Settings page still opens at the top.
+- Preserved the current Settings page's scroll position after a toggle or edit refreshes it, including when Android recreates the activity.
+- Opened newly selected settings pages at the top.
 
-## 1.3 — Themed Settings, analog clock, and watcher fixes
+## 1.3 — Themed Settings, analog clock, and wake fixes
 
-- Applied the active theme’s background, surface, and accent colors to Settings, including controls and dialogs. Text colors adjust for readability.
-- Added a digital or analog clock selector. The analog clock supports position and size adjustments, dial and rim colors, configurable tick marks and numerals, and independent colors, lengths, and widths for the hands. Analog appearance is included in theme import and export.
-- Expanded the built-in weather icons to cover day and night, partly cloudy conditions, overcast, fog, drizzle, rain, freezing precipitation, snow, and thunderstorms. Built-in glyphs use the weather icon’s configured fill and outline.
-- Made the watcher’s status notification silent and removed the automatic notification permission prompt when enabling lock on wake. Android notification settings are available from the **Watcher notification** entry.
-- Fixed a watcher restart path that could activate the lock while the phone was already awake and unlocked. Added a timeout that releases a lock attempt after roughly 12 seconds if the app cannot show its lock interface.
+- Applied the active theme's background, surface, and accent colors to Settings pages, controls, and dialogs. Text colors adapt to the background.
+- Added an analog clock beside the digital option. The analog editor supports dial size and position, fill and rim colors, tick marks, numerals, a center pin, and independent hand colors, widths, and lengths. Tick marks, numerals, and the second hand can be toggled. Theme archives include the analog appearance.
+- Expanded the built-in weather icons for clear day and night, partly cloudy conditions, overcast, fog, drizzle, rain, freezing precipitation, snow, and thunderstorms. The icons use the configured fill and outline.
+- Made the watcher notification silent, removed the automatic notification prompt when enabling lock on wake, and added a **Watcher notification** shortcut to Android's notification settings.
+- Fixed a watcher restart that could lock an already-awake, unlocked phone. Added a roughly 12-second timeout for a lock attempt when the watcher cannot show its interface.
 
-## 1.2 — Themes and ICE contacts
+## 1.2 — Theme presets, theme archives, and ICE
 
-- Added red and black, lavender and dark grey, and neutral grey presets. Presets recolor the lock face and PIN pad while preserving layout and artwork.
-- Added theme ZIP import and export for appearance settings, wallpaper, artwork, and fonts. Import asks before replacing the current appearance. Theme ZIPs exclude the PIN, owner message text, ICE contacts, weather location, and access settings.
-- Added **ICE contacts** for up to eight approved numbers. The lock screen shows saved names and confirms the selection before requesting a call. The regular call controls are available after unlocking.
+- Added red and black, lavender and dark grey, and neutral grey presets to recolor the lock face and PIN pad.
+- Added theme ZIP import and export for appearance settings, wallpaper, custom artwork, and imported fonts. Import asks for confirmation before replacing the current appearance. Theme archives contain appearance data only.
+- Added **ICE contacts** with up to eight approved numbers. The lock screen lists the saved names and asks for confirmation before placing a call. Regular call controls are available after unlocking.
 
-## 1.1 — Rename, root-assisted system controls, and owner message
+## 1.1 — SimpleLock rename, root controls, and owner message
 
-- Renamed Slidewake to SimpleLock, changed the application ID to `com.zoeykl.simplelock`, and added ZoeyKL attribution in Settings. Android treats 1.1 as a separate install from Slidewake, with its own settings and permission grants.
-- Added **Restrict system bars** under **Root assist**. On compatible SystemUI builds, it restricts navigation, the notification shade, and Quick Settings while the lock is visible. The root helper releases its restrictions when the lock closes or its watchdog expires.
-- Added optional **Device administrator** access for **Lock and turn off screen** on devices without a secure Android keyguard.
-- Added an optional **Wake detection accessibility service** to supplement display-state checks. Physical power-button event delivery remains under Android’s control.
-- Added a dedicated **Lock wallpaper** entry and an optional, scrollable owner message of up to 1,000 characters with its own appearance controls.
-- Encrypted the salted PIN verifier using AES-256-GCM with a key held by Android Keystore.
+- Renamed Slidewake to SimpleLock, changed the app ID to `com.zoeykl.simplelock`, and added ZoeyKL attribution in Settings. Android installs it separately from Slidewake with its own settings and permission grants.
+- Added root-assisted restrictions for navigation, notification shade expansion, and Quick Settings while the lock is visible on compatible SystemUI builds. The helper releases the restrictions when the lock closes or its watchdog expires.
+- Added optional Device Administrator access for **Lock and turn off screen** on devices without a secure Android keyguard. Added an optional accessibility service to supplement wake detection through events Android delivers.
+- Added a **Lock wallpaper** shortcut and a multiline owner message of up to 1,000 characters. Long messages scroll and have their own appearance controls.
+- Encrypted the salted PIN verifier with AES-256-GCM using a key held by Android Keystore.
 
 ## 1.0 — Initial Slidewake build
 
-- Introduced a native Java slide-to-unlock screen for the main display on Android 10 and later. The handle follows the finger, returns on early release, and triggers at a configurable threshold. Added direction and haptic options.
-- Added lock-on-wake, manual locking, a lock-face preview, and an optional PIN keypad with retry cooldown.
-- Added a foreground watcher that can restart after reboot when app storage becomes available. The lock uses an Android overlay, with an opt-in root-assisted activity launch when the overlay is unavailable.
-- Added per-element controls for the background, digital clock, date, indicators, slider, and PIN pad. Settings include position, dimensions, visibility where applicable, colors, outlines, rounded corners, image assets, and imported fonts. Wallpaper supports Crop, Fit, and Stretch.
-- Added current weather from Open-Meteo, manual city or coordinate selection, Celsius and Fahrenheit, condition icons, and cached readings.
-- Added unread SMS and outstanding notification counts. SMS access can use the standard permission or an optional root-assisted inbox query. Notification access counts dismissible entries and excludes group summaries and the app’s own notifications.
+- Introduced Slidewake (`dev.slidewake`), a native Java slide-to-unlock app for the main display on Android 10 and later. The handle follows the finger, snaps back on early release, and unlocks at a configurable threshold. Added reverse direction and haptics.
+- Added lock on wake, manual locking, an optional PIN keypad with retry cooldown, and a lock-screen preview with sample weather and counts.
+- Added a foreground watcher that can restart after boot once app storage becomes available. The lock face uses an Android overlay, with an opt-in root-assisted activity launch when the overlay is unavailable.
+- Added per-element appearance controls for the background, clock, date, weather, counters, slider, and PIN pad. Editors cover position, size, alignment, visibility where applicable, colors, outlines, corner radius, custom images, imported fonts, and per-key PIN styling. Wallpaper supports Crop, Fit, and Stretch.
+- Added current weather and city search through Open-Meteo. Weather settings include manual coordinates, Celsius and Fahrenheit, day and night icons, and cached readings.
+- Added unread SMS and outstanding notification counts. SMS counting supports standard permission or an optional root-assisted inbox count. Notification access counts dismissible entries for the current Android user and skips group summaries and the app's own notifications.
