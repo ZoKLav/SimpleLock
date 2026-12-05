@@ -1,0 +1,53 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <application android:label="SimpleLock" android:icon="@drawable/ic_app"
+        android:allowBackup="false" android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/backup_rules" android:enableOnBackInvokedCallback="false" android:usesCleartextTraffic="false"
+        android:theme="@style/AppTheme">
+        <activity android:name=".HomeActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".IceActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".StyleActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".PreviewActivity" android:exported="false" android:theme="@style/FaceTheme"/>
+        <activity android:name=".WakeActivity" android:exported="false" android:theme="@style/FaceTheme"
+            android:showWhenLocked="true" android:excludeFromRecents="true"
+            android:launchMode="singleTask" android:taskAffinity="com.zoeykl.simplelock.wake"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode"/>
+        <service android:name=".WatchService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled screen-off listener and primary-display slide lock"/>
+        </service>
+        <service android:name=".NoticeService" android:label="SimpleLock notification count"
+            android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+        </service>
+        <service android:name=".WakeAccessibility" android:label="SimpleLock wake detection"
+            android:exported="true" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/wake_accessibility" />
+        </service>
+        <receiver android:name=".AdminReceiver" android:label="SimpleLock" android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" />
+            <intent-filter><action android:name="android.app.action.DEVICE_ADMIN_ENABLED" /></intent-filter>
+        </receiver>
+        <receiver android:name=".BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

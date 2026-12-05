@@ -1,0 +1,277 @@
+package com.zoeykl.simplelock;
+
+import android.Manifest;
+import android.app.*;
+import android.app.admin.DevicePolicyManager;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.view.WindowManager;
+import android.widget.*;
+import java.util.List;
+import java.util.Locale;
+
+public final class HomeActivity extends SettingsPage {
+    private boolean awaitOverlay,pinWork,rootWork;
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b); if (b!=null) awaitOverlay=b.getBoolean("awaitOverlay");
+    }
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("awaitOverlay",awaitOverlay); }
+    @Override protected void onResume() {
+        super.onResume(); if (!usable()) return;
+        if (awaitOverlay) {
+            awaitOverlay=false;
+            if (Settings.canDrawOverlays(this)) enable();
+        } else if (Store.armed(this)) {
+            try { WatchService.start(this,null); } catch (RuntimeException e) { toast("The screen watcher could not start"); }
+        }
+    }
+    @Override void render() {
+        begin("SimpleLock",Store.armed(this)?"Lock on wake is enabled.":"Lock on wake is off.",true);
+        boolean armed=Store.armed(this),root=p.getBoolean("root",false);
+        boolean glass=p.getBoolean(GlassStyle.ENABLED,false);
+        row(armed?"Pause lock on wake":"Enable lock on wake",
+            armed?"The lock appears when the screen wakes.":"Use the slide lock on the main display.",
+            ()->{ if (armed) pauseLock(); else if (Settings.canDrawOverlays(this) || root) enable(); else overlay(true); },true);
+        if (armed) {
+            row("Lock now","",()->WatchService.start(this,WatchService.LOCK));
+            if (adminActive() && !getSystemService(KeyguardManager.class).isDeviceSecure()) {
+                row("Lock and turn off screen","",()->{
+                    try { getSystemService(DevicePolicyManager.class).lockNow(); }
+                    catch (SecurityException e) { toast("Device administrator access is unavailable"); }
+                });
+            }
+        }
+        row("Preview lock face",glass?"Try your Glass layout.":"Try the slider with sample weather and counts.",()->preview(false));
+        section("Appearance"); row("Customize appearance",glass?"Glass panels, slider, battery and wallpaper":"Background, clock, indicators, slider and PIN pad",
+            ()->startActivity(new Intent(this,StyleActivity.class)));
+        row("Lock wallpaper",p.getString("wallpaper","").isEmpty()?"Choose a custom image":"Change wallpaper",
+            ()->startActivity(new Intent(this,StyleActivity.class).putExtra("page","background")));
+        if (!glass) row("Owner message",p.getString("owner.message","").isEmpty()?"Add a message to the lock screen":"Edit the lock screen message",this::editOwner);
+        section("PIN");
+        if (!Pin.set(this)) row("Set PIN","Ask for a PIN after sliding.",this::newPin);
+        else {
+            row("Change PIN","",()->verifyThen(this::newPin));
+            row("Remove PIN","Return to slide-only unlocking.",()->verifyThen(()->{ Pin.remove(this); render(); }));
+        }
+        section("Emergency contacts");
+        row("ICE contacts","Manage approved numbers for the lock screen",
+            ()->startActivity(new Intent(this,IceActivity.class)));
+        if (!glass) weatherSettings();
+        section("Access");
+        row("Display over other apps",Settings.canDrawOverlays(this)?"Allowed":"Open Android settings",()->overlay(false));
+        if (!glass) counterSettings();
+        row("Watcher notification","Silent status notification · managed by Android",this::watcherNotificationSettings);
+        section("Root");
+        toggle("Root assist","Can open SimpleLock on wake if the overlay is unavailable.",root,this::rootToggle);
+        if (root) {
+            togglePref("Restrict wired USB while locked","rootUsb",false,
+                "Switch to charging and pause wired debugging. Restore your USB mode on unlock.");
+            togglePref("Restrict system bars","rootBars",true,"Restrict navigation, the shade and Quick Settings while locked.");
+            if (!glass) togglePref("Root SMS count","rootSms",false,"Query unread inbox IDs if the SMS permission is unavailable.");
+        }
+        section("Optional access");
+        row("Wake detection accessibility service","Adds display-state checks. Android may reserve the power button.",
+            ()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        row("Device administrator",adminActive()?"Enabled · tap to remove":"Adds the turn-off-screen action",this::toggleAdmin);
+        section("About"); note("Developed by ZoeyKL");
+    }
+    private void weatherSettings() {
+        section("Weather");
+        row("Weather location",p.getString("place","Choose a city or coordinates"),this::placeDialog);
+        String[] units={"Celsius","Fahrenheit"}; boolean f=p.getBoolean("fahrenheit",false);
+        row("Temperature unit",units[f?1:0],()->choice("Temperature unit",units,f?1:0,
+            i->p.edit().putBoolean("fahrenheit",i==1).apply()));
+        note("Weather data by Open-Meteo · CC BY 4.0");
+    }
+    private void counterSettings() {
+        boolean listener=getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(
+            new ComponentName(this,NoticeService.class));
+        row("Notification access",listener?"Allowed · counts dismissible entries":"Allow the notification counter",()->{
+            try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+            catch (ActivityNotFoundException e) { toast("Notification access settings unavailable"); }
+        });
+        boolean sms=checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED;
+        row("SMS inbox access",sms?"Allowed · counts unread SMS":"Request access to count unread SMS",()->{
+            if (!sms) requestPermissions(new String[]{Manifest.permission.READ_SMS},12);
+            else toast("SMS inbox access is allowed");
+        });
+    }
+    private ComponentName admin() { return new ComponentName(this,AdminReceiver.class); }
+    private boolean adminActive() { return getSystemService(DevicePolicyManager.class).isAdminActive(admin()); }
+    private void toggleAdmin() {
+        if (adminActive()) {
+            getSystemService(DevicePolicyManager.class).removeActiveAdmin(admin());
+            render();
+        } else {
+            Intent intent=new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN,admin())
+                .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,"Allows SimpleLock to turn the screen off on request.");
+            try { startActivity(intent); } catch (ActivityNotFoundException e) { toast("Device administrator settings unavailable"); }
+        }
+    }
+    private void editOwner() {
+        LinearLayout box=fields();
+        EditText message=field();
+        message.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        message.setMinLines(3);
+        message.setMaxLines(7);
+        message.setHint("Message shown on the lock screen");
+        message.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1000)});
+        message.setText(p.getString("owner.message",""));
+        box.addView(message);
+        dialog().setTitle("Owner message").setView(box)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(dialog,which)->{
+                if (!usable()) return;
+                String value=message.getText().toString().trim();
+                if (value.isEmpty()) p.edit().remove("owner.message").apply();
+                else p.edit().putString("owner.message",value).apply();
+                render();
+            }).show();
+    }
+    private void watcherNotificationSettings() {
+        NotificationManager manager=getSystemService(NotificationManager.class);
+        boolean hasChannel=manager.getNotificationChannel(WatchService.CHANNEL)!=null && manager.areNotificationsEnabled();
+        Intent intent=new Intent(hasChannel?Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS:Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());
+        if (hasChannel) intent.putExtra(Settings.EXTRA_CHANNEL_ID,WatchService.CHANNEL);
+        try { startActivity(intent); } catch (ActivityNotFoundException e) { toast("Notification settings unavailable"); }
+    }
+    private void enable() {
+        p.edit().putBoolean("armed",true).putBoolean("locked",false).commit();
+        try { WatchService.start(this,null); }
+        catch (RuntimeException e) { p.edit().putBoolean("armed",false).commit(); toast("Could not start the screen watcher"); }
+        render();
+
+    }
+    private void pauseLock() {
+        p.edit().putBoolean("armed",false).putBoolean("locked",false).commit();
+        stopService(new Intent(this,WatchService.class)); render();
+    }
+    private void overlay(boolean enableAfter) {
+        awaitOverlay=enableAfter;
+        try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()))); }
+        catch (ActivityNotFoundException e) { awaitOverlay=false; toast("Overlay settings unavailable"); }
+    }
+    private void rootToggle() {
+        if (rootWork) return;
+        if (p.getBoolean("root",false)) {
+            p.edit().putBoolean("root",false).remove("rootSms").apply();
+            if (Store.armed(this) && !Settings.canDrawOverlays(this)) { pauseLock(); toast("Lock on wake paused"); }
+            render(); return;
+        }
+        rootWork=true; toast("Requesting root access");
+        int generation=Store.generation();
+        Jobs.shell.execute(()->{
+            boolean ok=RootAccess.available();
+            Jobs.main.post(()->{
+                rootWork=false; if (!usable() || generation!=Store.generation()) return;
+                if (ok) p.edit().putBoolean("root",true).apply(); else toast("Root access was unavailable");
+                render();
+            });
+        });
+    }
+    private EditText secret(String hint) {
+        EditText f=field(); f.setSingleLine(true); f.setHint(hint);
+        f.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        f.setFilters(new InputFilter[]{new InputFilter.LengthFilter(12)});
+        f.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+        f.setSaveEnabled(false); return f;
+    }
+    private LinearLayout fields() {
+        LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(22),dp(8),dp(22),0); return box;
+    }
+    private AlertDialog secureDialog(String title,LinearLayout fields,String action) {
+        AlertDialog d=dialog().setTitle(title).setView(fields).setNegativeButton("Cancel",null)
+            .setPositiveButton(action,null).create();
+        if (d.getWindow()!=null) d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        d.show(); return d;
+    }
+    private void newPin() {
+        if (pinWork) return;
+        LinearLayout box=fields(); EditText first=secret("New PIN · 4 to 12 digits"),again=secret("Confirm PIN");
+        box.addView(first); box.addView(again);
+        AlertDialog d=secureDialog("Set PIN",box,"Save");
+        d.getButton(-1).setOnClickListener(v->{
+            String value=first.getText().toString();
+            if (!Pin.valid(value)) { first.setError("Enter 4 to 12 digits"); return; }
+            if (!value.contentEquals(again.getText())) { again.setError("PINs differ"); return; }
+            if (pinWork || !usable()) return;
+            char[] digits=value.toCharArray(); first.setText(""); again.setText(""); d.dismiss();
+            pinWork=true; int generation=Store.generation();
+            Jobs.pins.execute(()->{
+                Pin.Credential result=null;
+                try { result=Pin.create(digits); } catch (Exception ignored) { }
+                Pin.Credential credential=result;
+                Jobs.main.post(()->{
+                    pinWork=false; if (!usable() || generation!=Store.generation()) return;
+                    boolean ok=credential!=null && Pin.save(this,credential);
+                    toast(ok?"PIN saved":"Could not save PIN"); render();
+                });
+            });
+        });
+    }
+    private void verifyThen(Runnable action) {
+        if (pinWork) return;
+        if (Pin.remaining(this)>0) { toast("Try again in "+Pin.remaining(this)+"s"); return; }
+        LinearLayout box=fields(); EditText current=secret("Current PIN"); box.addView(current);
+        AlertDialog d=secureDialog("Current PIN",box,"Continue");
+        d.getButton(-1).setOnClickListener(v->{
+            if (pinWork || !usable()) return;
+            char[] value=current.getText().toString().toCharArray(); current.setText(""); d.dismiss(); pinWork=true;
+            int generation=Store.generation();
+            Jobs.pins.execute(()->{
+                boolean ok=Pin.matches(this,value);
+                Jobs.main.post(()->{
+                    pinWork=false; if (!usable() || generation!=Store.generation()) return;
+                    Pin.attempt(this,ok); if (ok) action.run(); else toast("Incorrect PIN");
+                });
+            });
+        });
+    }
+    private void placeDialog() {
+        ask("Weather location","City name or latitude, longitude","",InputType.TYPE_CLASS_TEXT,text->{
+            if (text.length()<2) return "Enter a city name or coordinates";
+            String[] xy=text.split(",",-1);
+            if (xy.length==2) {
+                try {
+                    double lat=Double.parseDouble(xy[0].trim()),lon=Double.parseDouble(xy[1].trim());
+                    if (!Double.isFinite(lat)||!Double.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)
+                        return "Latitude must be within ±90 and longitude within ±180";
+                    choosePlace(new Weather.Place(String.format(Locale.getDefault(),"%.3f, %.3f",lat,lon),lat,lon)); return null;
+                } catch (NumberFormatException ignored) { }
+            }
+            int generation=Store.generation(); toast("Searching for "+text);
+            Jobs.data.execute(()->{
+                try {
+                    List<Weather.Place> items=Weather.search(text);
+                    Jobs.main.post(()->{
+                        if (!usable() || generation!=Store.generation()) return;
+                        if (items.isEmpty()) { toast("No matching places"); return; }
+                        String[] labels=new String[items.size()];
+                        for (int n=0;n<items.size();n++) labels[n]=items.get(n).label;
+                        dialog().setTitle("Choose location").setItems(labels,(d,n)->{
+                            if (usable()) choosePlace(items.get(n));
+                        }).setNegativeButton("Cancel",null).show();
+                    });
+                } catch (Exception e) { Jobs.main.post(()->{ if (usable()) toast("Location search unavailable"); }); }
+            }); return null;
+        });
+    }
+    private void choosePlace(Weather.Place place) {
+        p.edit().putString("place",place.label).putString("coords",place.lat+","+place.lon)
+            .remove("weather.cache.place").remove("weather.fetch").apply(); render();
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
+        super.onRequestPermissionsResult(request,permissions,results);
+        if (!usable()) return;
+        if (request==12 && (results.length==0 || results[0]!=PackageManager.PERMISSION_GRANTED))
+            toast("SMS access unavailable for this installation");
+        render();
+    }
+}

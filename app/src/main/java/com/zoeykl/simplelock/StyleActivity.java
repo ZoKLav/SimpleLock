@@ -1,0 +1,423 @@
+package com.zoeykl.simplelock;
+
+import android.app.AlertDialog;
+import android.content.*;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.InputType;
+import java.io.File;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import com.zoeykl.simplelock.GlassOptions.Metric;
+import com.zoeykl.simplelock.GlassOptions.Tone;
+import static com.zoeykl.simplelock.GlassOptions.Metric.*;
+import static com.zoeykl.simplelock.Design.Part.*;
+
+public final class StyleActivity extends SettingsPage {
+    private String page="",assetKey="";
+    private boolean font,changePage;
+    private int keyIndex=-1;
+    private static final int PICK=4, IMPORT=5, EXPORT=6;
+    private boolean themeBusy;
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        if (b==null) page=getIntent().getStringExtra("page")==null?"":getIntent().getStringExtra("page");
+        if (b!=null) { page=b.getString("page",""); assetKey=b.getString("asset",""); font=b.getBoolean("font"); keyIndex=b.getInt("keyIndex",-1); }
+    }
+    @Override protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b); b.putString("page",page); b.putString("asset",assetKey); b.putBoolean("font",font); b.putInt("keyIndex",keyIndex);
+    }
+    private void open(String id) { keyIndex=-1; page=id; changePage=true; render(); }
+    @Override public void onBackPressed() { if (!page.isEmpty()) open(""); else super.onBackPressed(); }
+    @Override void render() {
+        boolean preserve=!changePage; changePage=false;
+        boolean glass=p.getBoolean(GlassStyle.ENABLED,false);
+        if (glass && !page.isEmpty() && !page.equals("background") && !page.startsWith("glass.")) {
+            page="";
+            preserve=false;
+        } else if (!glass && page.startsWith("glass.")) {
+            page="";
+            preserve=false;
+        }
+        if (page.isEmpty()) {
+            begin("Appearance",glass?"Customize Glass and its wallpaper.":"Customize the lock face and PIN pad.",preserve);
+            row("Preview lock face",glass?"Sample charging state":"Sample weather and counts",()->preview(false),true);
+            section("Style");
+            String[] styles={"Classic","Glass"};
+            row("Lock screen style",styles[glass?1:0],()->choice("Lock screen style",styles,glass?1:0,
+                mode->p.edit().putBoolean(GlassStyle.ENABLED,mode==1).apply()));
+            if (glass) {
+                section("Glass");
+                row("Lock wallpaper","Image and scaling",()->open("background"));
+                row("Header and clock","Height, transparency and type",()->open("glass.header"));
+                row("Footer","Height, transparency and color",()->open("glass.footer"));
+                row("Slider","Separate channel image, shapes and colors",()->open("glass.slider"));
+                row("Battery","Size, position and bar colors",()->open("glass.battery"));
+                row("PIN pad and ICE","Panel, buttons and text",()->open("glass.pin"));
+                section("Themes");
+                themeActions();
+                return;
+            }
+            section("Themes");
+            row("Color presets","Recolor the lock face and PIN pad",()->choice("Color presets",Themes.PRESETS,-1,
+                index->Themes.preset(this,index)));
+            themeActions();
+            section("Canvas"); row("Background","Color, image and PIN screen tint",()->open("background"));
+            section("Clock and information");
+            boolean analog=p.getBoolean("clock.analog",false);
+            String[] modes={"Digital","Analog"};
+            row("Clock type",modes[analog?1:0],()->choice("Clock type",modes,analog?1:0,
+                mode->p.edit().putBoolean("clock.analog",mode==1).apply()));
+            row(analog?"Analog clock":"Digital clock","Size, position and colors",()->open(analog?ANALOG.name():CLOCK.name()));
+            parts(DATE,WEATHER_ICON,WEATHER,SMS,NOTICES,OWNER);
+            section("Slide to unlock"); parts(TRACK,THUMB,HANDLE_ICON,SLIDE_LABEL,TARGET);
+            section("PIN pad"); parts(PANEL,PIN_STATUS,KEY,KEY_LABEL);
+            return;
+        }
+        if (page.equals("background")) {
+            begin(glass?"Lock wallpaper":"Background","",preserve); previewRow(false);
+            if (!glass) {
+                Design design=new Design(this);
+                colour("Top color","top",Design.hex(design.top));
+                colour("Bottom color","bottom",Design.hex(design.bottom));
+            }
+            assetRow("Background image","wallpaper",false);
+            String[] fits={"Crop","Fit","Stretch"}; String current=p.getString("fit","Crop");
+            row("Image scaling",current,()->choice("Image scaling",fits,Arrays.asList(fits).indexOf(current),
+                n->p.edit().putString("fit",fits[n]).apply()));
+            if (!glass) colour("Tint behind PIN pad","veil","A8000000");
+            return;
+        }
+        if (glass) { renderGlass(preserve); return; }
+        Design.Part a=Design.Part.valueOf(page); Design.Look base=new Design.Look(p,a);
+        Design.Look s=keyIndex<0?base:new Design.Look(p,a,Design.keyPrefix(keyIndex),base);
+        begin(a.title,context(a),preserve); previewRow(a.keypad());
+        if (a==KEY || a==KEY_LABEL) {
+            String[] labels=new String[Design.KEY_NAMES.length+1]; labels[0]="All keys";
+            System.arraycopy(Design.KEY_NAMES,0,labels,1,Design.KEY_NAMES.length);
+            row("Apply style to",labels[keyIndex+1],()->choice("Apply style to",labels,keyIndex+1,i->keyIndex=i-1));
+        }
+        if (a==ANALOG) { analogControls(s); return; }
+        if (a.optional()) togglePref("Visible",key(a,"visible"),true,"");
+        if (a==WEATHER_ICON) note("Built-in icons use the selected fill and outline. Custom artwork keeps its original colors.");
+        if (a==CLOCK) pattern("Time format","clock.pattern","","System 12/24-hour setting");
+        if (a==DATE) pattern("Date format","date.pattern","EEEE, MMMM d","EEEE, MMMM d");
+        if (a==SLIDE_LABEL) caption("Caption","slide.label","Slide to unlock",false);
+        if (a==SMS) caption("Caption","sms.label","Unread SMS  ·  {count}",true);
+        if (a==NOTICES) caption("Caption","notice.label","Notifications  ·  {count}",true);
+        if (a==PIN_STATUS) caption("Prompt","pin.label","Enter PIN",false);
+        section("Position and dimensions");
+        numeric(a==THUMB?"Start inset":"Horizontal position",key(a,"x"),s.x,0,a==THUMB?25:100,"%");
+        numeric("Vertical position",key(a,"y"),s.y,0,100,"%");
+        float minW=a==TRACK?40:a==PANEL?55:a==KEY?45:5;
+        numeric("Width",key(a,"w"),s.w,minW,a==THUMB?45:100,"%");
+        float minH=a==PANEL?230:a==TRACK?38:a==KEY?24:12;
+        numeric("Height",key(a,"h"),s.h,minH,a==PANEL?660:240,"dp");
+        if (a.kind!=Design.Kind.SURFACE) numeric(a.kind==Design.Kind.TYPE?"Font size":"Icon size",key(a,"size"),s.size,
+            5,a.kind==Design.Kind.TYPE?200:120,a.kind==Design.Kind.TYPE?"sp":"dp");
+        section("Paint and artwork");
+        colour(a.kind==Design.Kind.TYPE?"Text fill":"Fill color",key(a,"fill"),Design.hex(s.fill));
+        colour("Outline color",key(a,"edge"),Design.hex(s.edge));
+        numeric("Outline width",key(a,"line"),s.line,0,12,"dp");
+        if (a.kind==Design.Kind.SURFACE) numeric("Corner radius",key(a,"radius"),s.radius,0,100,"dp");
+        assetRow(a.kind==Design.Kind.ICON?"Custom icon":"Background image",key(a,"image"),false);
+        if (a.kind==Design.Kind.TYPE) {
+            section("Typography");
+            String[] aligns={"Left","Center","Right"};
+            row("Alignment",aligns[s.align],()->choice("Text alignment",aligns,s.align,i->p.edit().putInt(key(a,"align"),i).apply()));
+            String[] names={"Roboto","Roboto Light","Roboto Medium","Condensed","Serif","Monospace","Casual","Cursive"};
+            String[] families={"sans-serif","sans-serif-light","sans-serif-medium","sans-serif-condensed","serif","monospace","casual","cursive"};
+            int selected=Math.max(0,Arrays.asList(families).indexOf(s.font));
+            row("Font family",s.fontFile.isEmpty()?names[selected]:"Imported font",()->choice("Font family",names,selected,i->{
+                clearAsset(key(a,"fontFile")); p.edit().putString(key(a,"font"),families[i]).apply();
+            }));
+            assetRow("Import font",key(a,"fontFile"),true);
+        }
+        if (a==TRACK) {
+            section("Gesture");
+            numeric("Unlock threshold","threshold",66.6667f,50,100,"%");
+            togglePref("Drag right to left","reverse",false,"");
+            togglePref("Haptic feedback","haptic",true,"");
+        }
+        section("Defaults");
+        row("Restore this element","",()->dialog().setTitle("Restore "+a.title.toLowerCase(java.util.Locale.getDefault())+"?")
+            .setNegativeButton("Cancel",null).setPositiveButton("Restore",(dialog,which)->{ if (usable()) restore(a); }).show());
+    }
+    private void themeActions() {
+        row("Import theme","Replace appearance with a saved theme",()->themeDocument(false));
+        row("Export theme","Save appearance and artwork",()->themeDocument(true));
+    }
+
+    private void renderGlass(boolean preserve) {
+        switch (page) {
+            case "glass.header":
+                begin("Header and clock","",preserve);
+                previewRow(false);
+                metric(HEADER_HEIGHT);
+                transparency(HEADER_TRANSPARENCY);
+                tones(Tone.HEADER,Tone.HEADER_RIM);
+                section("Status bar");
+                togglePref("Show status bar",GlassOptions.STATUS_VISIBLE,true,"Battery and notification count");
+                if (p.getBoolean(GlassOptions.STATUS_VISIBLE,true)) {
+                    metric(STATUS_HEIGHT);
+                    tones(Tone.STATUS_SURFACE,Tone.STATUS_TEXT);
+                }
+                section("Clock and date");
+                metrics(CLOCK_SIZE,CLOCK_Y,DATE_SIZE,DATE_Y);
+                tones(Tone.CLOCK,Tone.DATE);
+                list("Clock font",GlassOptions.CLOCK_FONT,GlassOptions.FONTS,GlassOptions.FAMILIES);
+                pattern("Time format",GlassOptions.CLOCK_PATTERN,"","System 12/24-hour setting");
+                pattern("Date format",GlassOptions.DATE_PATTERN,"EEEE, MMMM d","EEEE, MMMM d");
+                break;
+            case "glass.footer":
+                begin("Footer","",preserve);
+                previewRow(false);
+                metric(FOOTER_HEIGHT);
+                transparency(FOOTER_TRANSPARENCY);
+                tones(Tone.FOOTER,Tone.FOOTER_RIM);
+                break;
+            case "glass.slider":
+                begin("Slider","",preserve);
+                previewRow(false);
+                section("Channel");
+                list("Channel shape",GlassOptions.CHANNEL_SHAPE,GlassOptions.SHAPES,GlassOptions.SHAPES);
+                metrics(CHANNEL_WIDTH,CHANNEL_HEIGHT,CHANNEL_Y);
+                assetRow("Channel background image",GlassOptions.CHANNEL_IMAGE,false);
+                if (!p.getString(GlassOptions.CHANNEL_IMAGE,"").isEmpty()) {
+                    list("Channel image scaling",GlassOptions.CHANNEL_FIT,GlassOptions.IMAGE_FITS,GlassOptions.IMAGE_FITS);
+                    metric(CHANNEL_IMAGE_OPACITY);
+                }
+                tones(Tone.CHANNEL,Tone.CHANNEL_RIM);
+                section("Handle");
+                list("Handle shape",GlassOptions.HANDLE_SHAPE,GlassOptions.SHAPES,GlassOptions.SHAPES);
+                metric(HANDLE_SIZE);
+                tones(Tone.HANDLE,Tone.HANDLE_RIM,Tone.ARROW);
+                section("Label");
+                caption("Slider text",GlassOptions.SLIDER_TEXT,"Slide to unlock",false);
+                metric(LABEL_SIZE);
+                tones(Tone.SLIDE_LABEL);
+                break;
+            case "glass.battery":
+                begin("Battery","",preserve);
+                previewRow(false);
+                list("Show battery",GlassOptions.BATTERY_VISIBILITY,GlassOptions.VISIBILITIES,GlassOptions.VISIBILITIES);
+                metrics(BATTERY_WIDTH,BATTERY_HEIGHT,BATTERY_Y,CHARGE_DIM);
+                tones(Tone.SHELL,Tone.FILLED,Tone.LOW,Tone.UNLIT,Tone.POWER_TEXT);
+                break;
+            case "glass.pin":
+                begin("PIN pad and ICE","",preserve);
+                previewRow(true);
+                metrics(PIN_WIDTH,PIN_HEIGHT);
+                tones(Tone.PIN_VEIL,Tone.PIN_PANEL,Tone.PIN_KEY,Tone.PIN_PRESS,Tone.PIN_TEXT,Tone.ICE);
+                break;
+            default: open(""); return;
+        }
+        row("Restore this section","",()->dialog().setTitle("Restore this section’s defaults?")
+            .setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->{
+                if (usable()) restoreGlassSection();
+            }).show());
+    }
+
+    private void restoreGlassSection() {
+        String[] keys;
+        switch (page) {
+            case "glass.header":
+                keys=keys(new Metric[]{HEADER_HEIGHT,HEADER_TRANSPARENCY,STATUS_HEIGHT,CLOCK_SIZE,DATE_SIZE,CLOCK_Y,DATE_Y},
+                    new Tone[]{Tone.HEADER,Tone.HEADER_RIM,Tone.STATUS_SURFACE,Tone.STATUS_TEXT,Tone.CLOCK,Tone.DATE},
+                    GlassOptions.STATUS_VISIBLE,GlassOptions.CLOCK_FONT,GlassOptions.CLOCK_PATTERN,GlassOptions.DATE_PATTERN);
+                break;
+            case "glass.footer":
+                keys=keys(new Metric[]{FOOTER_HEIGHT,FOOTER_TRANSPARENCY},new Tone[]{Tone.FOOTER,Tone.FOOTER_RIM});
+                break;
+            case "glass.slider":
+                Assets.use(this,GlassOptions.CHANNEL_IMAGE,null);
+                keys=keys(new Metric[]{CHANNEL_WIDTH,CHANNEL_HEIGHT,CHANNEL_Y,CHANNEL_IMAGE_OPACITY,HANDLE_SIZE,LABEL_SIZE},
+                    new Tone[]{Tone.CHANNEL,Tone.CHANNEL_RIM,Tone.HANDLE,Tone.HANDLE_RIM,Tone.ARROW,Tone.SLIDE_LABEL},
+                    GlassOptions.CHANNEL_FIT,GlassOptions.CHANNEL_SHAPE,GlassOptions.HANDLE_SHAPE,GlassOptions.SLIDER_TEXT);
+                break;
+            case "glass.battery":
+                keys=keys(new Metric[]{BATTERY_WIDTH,BATTERY_HEIGHT,BATTERY_Y,CHARGE_DIM},
+                    new Tone[]{Tone.SHELL,Tone.FILLED,Tone.LOW,Tone.UNLIT,Tone.POWER_TEXT},GlassOptions.BATTERY_VISIBILITY);
+                break;
+            case "glass.pin":
+                keys=keys(new Metric[]{PIN_WIDTH,PIN_HEIGHT},
+                    new Tone[]{Tone.PIN_VEIL,Tone.PIN_PANEL,Tone.PIN_KEY,Tone.PIN_PRESS,Tone.PIN_TEXT,Tone.ICE});
+                break;
+            default: return;
+        }
+        SharedPreferences.Editor edit=p.edit();
+        for (String key:keys) edit.remove(key);
+        edit.apply();
+        render();
+    }
+
+    private static String[] keys(Metric[] metrics,Tone[] tones,String... values) {
+        String[] keys=Arrays.copyOf(values,values.length+metrics.length+tones.length);
+        int index=values.length;
+        for (Metric metric:metrics) keys[index++]=metric.key;
+        for (Tone tone:tones) keys[index++]=tone.key;
+        return keys;
+    }
+
+    private void metric(Metric item) { numeric(item.title,item.key,item.initial,item.min,item.max,item.unit); }
+    private void metrics(Metric... items) { for (Metric item:items) metric(item); }
+    private void tones(Tone... items) { for (Tone item:items) colour(item.title,item.key,item.initial); }
+
+    private void transparency(Metric item) {
+        percentageSlider(item.title,item.key,item.initial);
+        note("100% hides the glass surface. Its controls stay visible.");
+    }
+
+    private void list(String title,String key,String[] labels,String[] values) {
+        int current=Math.max(0,Arrays.asList(values).indexOf(p.getString(key,values[0])));
+        row(title,labels[current],()->choice(title,labels,current,index->p.edit().putString(key,values[index]).apply()));
+    }
+
+    private void analogControls(Design.Look s) {
+        togglePref("Visible","ANALOG.visible",true,"");
+        section("Position and size");
+        numeric("Horizontal position","ANALOG.x",s.x,0,100,"%");
+        numeric("Vertical position","ANALOG.y",s.y,0,100,"%");
+        numeric("Width","ANALOG.w",s.w,5,100,"%");
+        numeric("Height","ANALOG.h",s.h,12,400,"dp");
+        section("Dial");
+        colour("Dial fill","ANALOG.fill",Design.hex(s.fill));
+        colour("Rim color","ANALOG.edge",Design.hex(s.edge));
+        numeric("Rim width","ANALOG.line",s.line,0,12,"dp");
+        togglePref("Tick marks","ANALOG.ticks",true,"");
+        togglePref("Numerals","ANALOG.numbers",true,"");
+        togglePref("Seconds hand","ANALOG.seconds",true,"");
+        Design design=new Design(this);
+        for (int i=0;i<AnalogClock.COLOR_KEYS.length;i++) colour(AnalogClock.COLOR_LABELS[i]+" color",
+            ANALOG.key(AnalogClock.COLOR_KEYS[i]),AnalogClock.defaultColor(design,i));
+        section("Hands");
+        String[] names={"Hour","Minute","Second"};
+        for (int i=0;i<names.length;i++) {
+            numeric(names[i]+" hand width",ANALOG.key(AnalogClock.WIDTH_KEYS[i]),AnalogClock.WIDTHS[i],.5f,12,"dp");
+            numeric(names[i]+" hand length",ANALOG.key(AnalogClock.LENGTH_KEYS[i]),AnalogClock.LENGTHS[i],15,96,"%");
+        }
+        row("Restore analog clock defaults","",()->dialog().setTitle("Restore analog clock defaults?")
+            .setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->{ if (usable()) restore(ANALOG); }).show());
+    }
+    private String key(Design.Part a,String field) { return Design.keyPrefix(keyIndex)+a.key(field); }
+    private void clearAsset(String key) {
+        Assets.use(this,key,null);
+        if (keyIndex>=0) p.edit().putString(key,"").apply();
+    }
+    private void restore(Design.Part a) {
+        Assets.use(this,key(a,"image"),null); Assets.use(this,key(a,"fontFile"),null);
+        SharedPreferences.Editor e=p.edit();
+        for (String k:p.getAll().keySet()) if (k.startsWith(Design.keyPrefix(keyIndex)+a.name()+".")) e.remove(k);
+        if (a==CLOCK) e.remove("clock.pattern"); if (a==DATE) e.remove("date.pattern");
+        if (a==SMS) e.remove("sms.label"); if (a==NOTICES) e.remove("notice.label");
+        if (a==PIN_STATUS) e.remove("pin.label"); if (a==SLIDE_LABEL) e.remove("slide.label");
+        if (a==TRACK) e.remove("threshold").remove("reverse").remove("haptic");
+        e.apply(); render();
+    }
+    private String context(Design.Part a) {
+        if (a==THUMB || a==SLIDE_LABEL || a==TARGET) return "Position is relative to the slider track.";
+        if (a==HANDLE_ICON) return "Position is relative to the sliding handle.";
+        if (a==KEY) return "Size and position apply within each keypad cell.";
+        if (a==KEY_LABEL) return "Position is relative to each PIN key.";
+        if (a==PIN_STATUS) return "Position is relative to the PIN panel.";
+        return "Position is relative to the usable screen area.";
+    }
+    private void previewRow(boolean pin) {
+        row(pin?"Preview PIN pad":"Preview lock face","",()->preview(pin),true);
+    }
+    private void parts(Design.Part... which) {
+        for (Design.Part a:which) row(a.title,"",()->open(a.name()));
+    }
+    private void pattern(String title,String key,String standard,String hint) {
+        String value=p.getString(key,standard);
+        row(title,value.isEmpty()?hint:value,()->ask(title,"Examples: HH:mm, h:mm a, EEEE, MMM d",value,
+            InputType.TYPE_CLASS_TEXT,text->{
+                if (key.startsWith("glass.") && text.length()>120) return "Enter up to 120 characters";
+                if (!text.isEmpty()) try { DateTimeFormatter.ofPattern(text).format(ZonedDateTime.now()); }
+                catch (RuntimeException ex) { return "Invalid date or time pattern"; }
+                if (text.isEmpty()) p.edit().remove(key).apply(); else p.edit().putString(key,text).apply();
+                return null;
+            }));
+    }
+    private void caption(String title,String key,String standard,boolean count) {
+        String value=p.getString(key,standard);
+        row(title,value,()->ask(title,count?"{count} inserts the number":standard,value,InputType.TYPE_CLASS_TEXT,text->{
+            if (text.isEmpty() || text.length()>90) return "Enter 1 to 90 characters";
+            if (count && !text.contains("{count}")) return "Include {count} in the caption";
+            p.edit().putString(key,text).apply(); return null;
+        }));
+    }
+    private void assetRow(String label,String key,boolean isFont) {
+        String baseKey=keyIndex<0?key:key.substring(Design.keyPrefix(keyIndex).length());
+        boolean present=!p.getString(key,p.getString(baseKey,"")).isEmpty();
+        row(label,present?"Imported · tap to replace or remove":isFont?"Choose a TTF or OTF file":"Choose an image",()->{
+            if (!present) pick(key,isFont);
+            else dialog().setTitle(label).setItems(new String[]{"Replace","Remove"},(d,i)->{
+                if (!usable()) return;
+                if (i==0) pick(key,isFont); else { clearAsset(key); render(); }
+            }).show();
+        });
+    }
+    private void pick(String key,boolean isFont) {
+        assetKey=key; font=isFont;
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(isFont?"*/*":"image/*");
+        try { startActivityForResult(i,PICK); } catch (ActivityNotFoundException e) { toast("File picker unavailable"); }
+    }
+    private void themeDocument(boolean export) {
+        if (themeBusy) return;
+        Intent picker=new Intent(export?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType(export?"application/zip":"*/*");
+        if (export) picker.putExtra(Intent.EXTRA_TITLE,"SimpleLock-theme.zip");
+        try { startActivityForResult(picker,export?EXPORT:IMPORT); }
+        catch (ActivityNotFoundException e) { toast("File picker unavailable"); }
+    }
+    private void transferTheme(Uri uri,boolean export) {
+        if (themeBusy) return;
+        themeBusy=true;
+        Context context=getApplicationContext();
+        int generation=Store.generation();
+        java.util.Map<String,?> snapshot=p.getAll();
+        Jobs.data.execute(()->{
+            Themes.Import imported=null;
+            boolean success=false;
+            try {
+                if (export) Themes.write(context,uri,snapshot); else imported=Themes.read(context,uri);
+                success=true;
+            } catch (Exception ignored) { }
+            Themes.Import theme=imported;
+            boolean readOk=success;
+            Jobs.main.post(()->{
+                themeBusy=false;
+                if (!usable() || generation!=Store.generation()) { if (theme!=null) theme.discard(); return; }
+                boolean done=readOk && (theme==null || theme.apply(context));
+                if (!done && theme!=null) theme.discard();
+                toast(done?(export?"Theme exported":"Theme imported"):(export?"Could not export theme":"Could not import theme"));
+                render();
+            });
+        });
+    }
+    @Override protected void onActivityResult(int request,int result,Intent intent) {
+        super.onActivityResult(request,result,intent);
+        if ((request==IMPORT || request==EXPORT) && result==RESULT_OK && intent!=null && intent.getData()!=null && usable()) {
+            if (request==IMPORT) dialog().setTitle("Replace current appearance?")
+                .setNegativeButton("Cancel",null).setPositiveButton("Import",(d,w)->transferTheme(intent.getData(),false)).show();
+            else transferTheme(intent.getData(),true);
+            return;
+        }
+        if (request!=PICK || result!=RESULT_OK || intent==null || intent.getData()==null || assetKey.isEmpty() || !usable()) return;
+        String key=assetKey; Uri uri=intent.getData(); boolean isFont=font; assetKey="";
+        int generation=Store.generation(); Context c=getApplicationContext();
+        Jobs.data.execute(()->{
+            try {
+                File file=Assets.read(c,uri,isFont,key.equals("wallpaper") || key.equals(GlassOptions.CHANNEL_IMAGE));
+                Jobs.main.post(()->{
+                    if (generation==Store.generation() && !Store.locked(c)) Assets.use(c,key,file);
+                    else file.delete();
+                    if (usable()) render();
+                });
+            } catch (Exception e) { Jobs.main.post(()->{ if (usable()) toast("Could not import that "+(isFont?"font":"image")); }); }
+        });
+    }
+}

@@ -1,0 +1,3 @@
+<resources>
+    <string name="wake_accessibility_description">Checks for display wake and sleep. Window contents and typed input are never read or stored. The system can reserve the power button.</string>
+</resources>
