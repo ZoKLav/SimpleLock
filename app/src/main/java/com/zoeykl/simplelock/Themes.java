@@ -12,6 +12,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.zip.*;
+import com.zoeykl.simplelock.GlassOptions.Tone;
 
 final class Themes {
     private static final int MAX_FILE=16*1024*1024, MAX_TOTAL=64*1024*1024;
@@ -19,49 +20,125 @@ final class Themes {
     private static final Set<String> FIELDS=new HashSet<>(Arrays.asList(
         "x","y","w","h","size","line","radius","fill","edge","align","font","visible","image","fontFile"));
     private static final java.util.regex.Pattern PART=java.util.regex.Pattern.compile("(?:pad(?:[0-9]|1[01])\\.)?([A-Z_]+)\\.([a-zA-Z]+)");
-    static final String[] PRESETS={"Red & black","Lavender & dark grey","Neutral greys"};
-    private static final String[][] PALETTES={
-        {"241013","09090A","26191D","79303D","DE405C","F9DEE3","0F080A"},
-        {"302C38","18171A","302D35","736683","C9AFFF","F1EAF9","2B2238"},
-        {"353535","141414","2F2F2F","666666","C0C0C0","F2F2F2","242424"}
+    static final String WALLPAPER_PRESET="wallpaper.preset";
+
+    private static final class Preset {
+        final String name,id;
+        final int artwork;
+        final String top,bottom,surface,rim,accent,text,icon,pinVeil,pressedKey;
+
+        Preset(String name,String id,int artwork,String top,String bottom,String surface,String rim,
+               String accent,String text,String icon,String pinVeil,String pressedKey) {
+            this.name=name;
+            this.id=id;
+            this.artwork=artwork;
+            this.top=top;
+            this.bottom=bottom;
+            this.surface=surface;
+            this.rim=rim;
+            this.accent=accent;
+            this.text=text;
+            this.icon=icon;
+            this.pinVeil=pinVeil;
+            this.pressedKey=pressedKey;
+        }
+    }
+
+    private static final Preset[] BUNDLED={
+        new Preset("Red & black","red",R.drawable.preset_red,
+            "241013","09090A","26191D","79303D","DE405C","F9DEE3","0F080A","000000","DE405C"),
+        new Preset("Lavender & dark grey","lavender",R.drawable.preset_lavender,
+            "302C38","18171A","302D35","736683","C9AFFF","F1EAF9","2B2238","000000","C9AFFF"),
+        new Preset("Neutral greys","grey",R.drawable.preset_grey,
+            "353535","141414","2F2F2F","666666","C0C0C0","F2F2F2","242424","000000","C0C0C0"),
+        new Preset("Blue Lightning","blue_lightning",R.drawable.preset_blue_lightning,
+            "081529","03060C","071C3E","176BEF","209BFF","D7F4FF","06192F","03060C","1450A7"),
+        new Preset("Green Forest","green_forest",R.drawable.preset_green_forest,
+            "14381B","061C0D","183F19","488B25","8DEB34","D6FFB1","123512","061C0D","286E24"),
+        new Preset("Yellow Summer","yellow_summer",R.drawable.preset_yellow_summer,
+            "46360E","201707","574312","57767F","FFC83B","FFF1AF","372800","201707","7B5603"),
+        new Preset("Black & Gold Luxury","black_gold_luxury",R.drawable.preset_black_gold_luxury,
+            "12110F","070706","1C1915","917044","DFB85D","F8E9BB","261A0A","070706","5B451B"),
+        new Preset("Pink Pupper","pink_pupper",R.drawable.preset_pink_pupper,
+            "4A092A","260717","621938","D63C79","FF3993","FFD2E6","420A25","260717","91134E"),
+        new Preset("Brown Truck","brown_truck",R.drawable.preset_brown_truck,
+            "39251B","1A100B","493020","80533D","B98156","EAC5A3","2B1A10","1A100B","6A452C"),
+        new Preset("Cyberpunk Cyangenta","cyberpunk_cyangenta",R.drawable.preset_cyberpunk_cyangenta,
+            "181126","0B0916","162337","10CDE4","F535BA","BBF6FA","1B0924","0B0916","793369")
     };
+
+    static final String[] PRESETS=new String[BUNDLED.length];
+    static final String[] WALLPAPER_NAMES=new String[BUNDLED.length+1];
+    static final String[] WALLPAPER_IDS=new String[BUNDLED.length+1];
+    static {
+        WALLPAPER_NAMES[0]="Default";
+        WALLPAPER_IDS[0]="";
+        for (int i=0;i<BUNDLED.length;i++) {
+            Preset preset=BUNDLED[i];
+            PRESETS[i]=preset.name;
+            WALLPAPER_NAMES[i+1]=preset.name;
+            WALLPAPER_IDS[i+1]=preset.id;
+        }
+    }
+
     static void preset(Context c,int index) {
-        String[] a=PALETTES[index]; SharedPreferences p=Store.of(c);
-        SharedPreferences.Editor e=p.edit().putString("top",a[0]).putString("bottom",a[1]).putString("veil","B8000000");
+        Preset palette=BUNDLED[index];
+        SharedPreferences p=Store.of(c);
+        SharedPreferences.Editor e=p.edit().putString("top",palette.top).putString("bottom",palette.bottom)
+            .putString("veil","B8"+palette.pinVeil).putString(WALLPAPER_PRESET,palette.id);
         for (String key:p.getAll().keySet()) if (key.startsWith("pad") && field(key)!=null
             && COLORS.contains(field(key))) e.remove(key);
         for (Design.Part part:Design.Part.values()) {
-            String fill=a[5],edge="000000";
+            String fill=palette.text,edge="000000";
             switch (part) {
-                case THUMB: fill=a[4]; edge=a[5]; break;
-                case TRACK: case PANEL: case KEY: fill=a[2]; edge=a[3]; break;
-                case WEATHER_ICON: case TARGET: fill=a[4]; break;
-                case HANDLE_ICON: fill=a[6]; break;
+                case THUMB: fill=palette.accent; edge=palette.text; break;
+                case TRACK: case PANEL: case KEY: fill=palette.surface; edge=palette.rim; break;
+                case WEATHER_ICON: case TARGET: fill=palette.accent; break;
+                case HANDLE_ICON: fill=palette.icon; break;
                 default: break;
             }
             if (part==Design.Part.BATTERY) {
-                e.putString(part.key("fill"),"FF"+a[4]).putString(part.key("edge"),"FF"+a[3]);
+                e.putString(part.key("fill"),"FF"+palette.accent).putString(part.key("edge"),"FF"+palette.rim);
                 continue;
             }
             if (part==Design.Part.ANALOG) {
-                e.putString(part.key("fill"),"B0"+a[2]).putString(part.key("edge"),"FF"+a[3]);
+                e.putString(part.key("fill"),"B0"+palette.surface).putString(part.key("edge"),"FF"+palette.rim);
                 for (int i=0;i<AnalogClock.COLOR_KEYS.length;i++) e.putString(
-                    part.key(AnalogClock.COLOR_KEYS[i]),"FF"+a[i>=4?4:5]);
+                    part.key(AnalogClock.COLOR_KEYS[i]),"FF"+(i>=4?palette.accent:palette.text));
                 continue;
             }
             e.putString(part.key("fill"),"FF"+fill).putString(part.key("edge"),part.kind==Design.Kind.SURFACE?"FF"+edge:"00000000");
         }
+        glassColors(e,palette.top,Tone.HEADER,Tone.FOOTER,Tone.PIN_PANEL);
+        glassColors(e,palette.bottom,Tone.STATUS_SURFACE,Tone.PIN_VEIL);
+        glassColors(e,palette.surface,Tone.CHANNEL,Tone.UNLIT,Tone.PIN_KEY,Tone.FLIP_CARD);
+        glassColors(e,palette.rim,Tone.CHANNEL_RIM,Tone.HANDLE_RIM,Tone.SHELL,Tone.ICE,Tone.FLIP_EDGE);
+        glassColors(e,palette.accent,Tone.HEADER_RIM,Tone.FOOTER_RIM,Tone.HANDLE,Tone.FILLED);
+        glassColors(e,palette.text,Tone.STATUS_TEXT,Tone.CLOCK,Tone.DATE,Tone.SLIDE_LABEL,Tone.LOW,Tone.POWER_TEXT,Tone.PIN_TEXT);
+        glassColors(e,palette.icon,Tone.ARROW);
+        glassColors(e,palette.pressedKey,Tone.PIN_PRESS);
         e.apply();
     }
+
+    private static void glassColors(SharedPreferences.Editor edit,String rgb,Tone... tones) {
+        for (Tone tone:tones) edit.putString(tone.key,tone.initial.substring(0,2)+rgb);
+    }
+
+    static int wallpaperResource(String id) {
+        for (Preset preset:BUNDLED) if (preset.id.equals(id)) return preset.artwork;
+        return 0;
+    }
+
     static String field(String key) {
         switch (key) {
             case "top": case "bottom": case "veil": case "wallpaper": case "fit": case "clock.analog":
+            case WALLPAPER_PRESET:
             case GlassStyle.ENABLED: case GlassStyle.BATTERY_MODE:
             case GlassOptions.CHANNEL_IMAGE: case GlassOptions.CHANNEL_FIT:
             case GlassOptions.CHANNEL_SHAPE: case GlassOptions.HANDLE_SHAPE:
             case GlassOptions.BATTERY_VISIBILITY: case GlassOptions.CLOCK_FONT:
             case GlassOptions.CLOCK_PATTERN: case GlassOptions.DATE_PATTERN: case GlassOptions.SLIDER_TEXT:
-            case GlassOptions.STATUS_VISIBLE:
+            case GlassOptions.STATUS_VISIBLE: case GlassOptions.SLIDER_SHIMMER: case GlassOptions.CLOCK_STYLE:
                 return key;
             default:
                 break;
@@ -92,8 +169,9 @@ final class Themes {
     static Object value(String field,Object value) throws IOException {
         if ((COLORS.contains(field) || field.startsWith("glass.") && GlassOptions.isTone(field))
             && value instanceof String && ((String)value).matches("(?i)[a-f0-9]{6}([a-f0-9]{2})?")) return value;
-        if (Arrays.asList("visible","clock.analog","ticks","numbers","seconds",GlassStyle.ENABLED,GlassOptions.STATUS_VISIBLE)
-            .contains(field) && value instanceof Boolean) return value;
+        if (Arrays.asList("visible","clock.analog","ticks","numbers","seconds",GlassStyle.ENABLED,
+            GlassOptions.STATUS_VISIBLE,GlassOptions.SLIDER_SHIMMER).contains(field) && value instanceof Boolean) return value;
+        if (WALLPAPER_PRESET.equals(field) && Arrays.asList(WALLPAPER_IDS).contains(value)) return value;
         if (field.equals(GlassStyle.BATTERY_MODE) && Arrays.asList(GlassStyle.ALWAYS,GlassStyle.PLUGGED,GlassStyle.HIDDEN).contains(value)) return value;
         if ((field.equals("fit") || field.equals(GlassOptions.CHANNEL_FIT)) && Arrays.asList(GlassOptions.IMAGE_FITS).contains(value)) return value;
         if (field.equals("font") && Arrays.asList("sans-serif","sans-serif-light","sans-serif-medium","sans-serif-condensed",
@@ -101,6 +179,7 @@ final class Themes {
         if ((field.equals(GlassOptions.CHANNEL_SHAPE) || field.equals(GlassOptions.HANDLE_SHAPE))
             && Arrays.asList(GlassOptions.SHAPES).contains(value)) return value;
         if (field.equals(GlassOptions.CLOCK_FONT) && Arrays.asList(GlassOptions.FAMILIES).contains(value)) return value;
+        if (field.equals(GlassOptions.CLOCK_STYLE) && Arrays.asList(GlassOptions.CLOCK_STYLES).contains(value)) return value;
         if (field.equals(GlassOptions.BATTERY_VISIBILITY) && Arrays.asList(GlassOptions.VISIBILITIES).contains(value)) return value;
         if (field.equals(GlassOptions.SLIDER_TEXT) && value instanceof String) {
             String label=(String)value;

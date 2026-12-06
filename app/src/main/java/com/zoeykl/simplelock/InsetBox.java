@@ -21,5 +21,14 @@ final class InsetBox {
             Math.max(r.right,cut.getSafeInsetRight()),Math.max(r.bottom,cut.getSafeInsetBottom()));
         return r;
     }
+
+    static int visibleBottom(WindowInsets i) {
+        int bottom=Build.VERSION.SDK_INT>=30
+            ?i.getInsets(WindowInsets.Type.navigationBars()).bottom:i.getSystemWindowInsetBottom();
+        DisplayCutout cutout=i.getDisplayCutout();
+        if (cutout!=null) bottom=Math.max(bottom,cutout.getSafeInsetBottom());
+        return bottom;
+    }
+
     private InsetBox() {}
 }

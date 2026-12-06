@@ -44,7 +44,7 @@ final class LockFace extends ViewGroup {
     private final SparseArray<PointF> touches=new SparseArray<>();
     private Rect insets=new Rect();
     private final Rect topCutout=new Rect();
-    private int waterfallTop;
+    private int waterfallTop,visibleBottom;
     private boolean pin,active=true,cornerStream,busy,leaving;
     private int verification,owner=-1;
     private ValueAnimator returning;
@@ -57,6 +57,7 @@ final class LockFace extends ViewGroup {
     private AlertDialog iceDialog;
     private final RectF iceBounds=new RectF();
     private boolean observingBattery;
+    private final Runnable glassFrame=this::invalidate;
     private PowerReading battery=PowerReading.UNAVAILABLE;
     private final BroadcastReceiver batteryEvents=new BroadcastReceiver() {
         @Override public void onReceive(Context context,Intent state) {
@@ -105,6 +106,8 @@ final class LockFace extends ViewGroup {
     }
     void fresh() {
         closeIceDialog();
+        removeCallbacks(glassFrame);
+        if (glass!=null) glass.resetMotion();
         verification++; busy=false; leaving=false; digits.setLength(0); message=""; ownerScroll=0;
         corners.clear(); touches.clear(); cornerStream=false;
         owner=-1; if (returning!=null) returning.cancel(); slide.cancel();
@@ -138,6 +141,7 @@ final class LockFace extends ViewGroup {
         }
         closeIceDialog();
         verification++; digits.setLength(0); corners.clear(); touches.clear(); removeCallbacks(tick);
+        removeCallbacks(glassFrame);
         if (returning!=null) returning.cancel(); data.stop(); super.onDetachedFromWindow();
     }
     @Override public WindowInsets onApplyWindowInsets(WindowInsets i) {
@@ -148,9 +152,11 @@ final class LockFace extends ViewGroup {
             DisplayCutout cutout=i.getDisplayCutout();
             Rect bounds=cutout==null?new Rect():cutout.getBoundingRectTop();
             int waterfall=cutout!=null && Build.VERSION.SDK_INT>=30?cutout.getWaterfallInsets().top:0;
-            if (!topCutout.equals(bounds) || waterfallTop!=waterfall) {
+            int bottom=InsetBox.visibleBottom(i);
+            if (!topCutout.equals(bounds) || waterfallTop!=waterfall || visibleBottom!=bottom) {
                 topCutout.set(bounds);
                 waterfallTop=waterfall;
+                visibleBottom=bottom;
                 changed=true;
             }
         }
@@ -234,11 +240,30 @@ final class LockFace extends ViewGroup {
         safe.set(next);
         content.set(safe);
         if (glass!=null) content.top=glass.layoutStatus(safe,topCutout,waterfallTop,density);
+        boolean hasIce=getChildCount()>(pin?KEYS.length:1);
         float iceWidth=Math.min(safe.width()*.4f,88*density);
         float iceHeight=Math.min(safe.height()*.14f,44*density);
-        float iceTop=safe.bottom-iceHeight-8*density;
-        iceBounds.set(safe.centerX()-iceWidth/2,iceTop,safe.centerX()+iceWidth/2,iceTop+iceHeight);
-        if (getChildCount()>(pin?12:1)) content.bottom=Math.max(content.top+1,iceTop-4*density);
+        float iceCenter=safe.centerX(),iceBottom=safe.bottom-8*density;
+        if (glass!=null && !pin) {
+            float side=Math.max(safe.left,w-safe.right);
+            float bottom=h-Math.min(h/4f,visibleBottom);
+            content.set(side,Math.min(content.top,bottom),w-side,bottom);
+            glass.layoutFace(content,w,density);
+            if (hasIce) {
+                float gap=glass.footerTop()-glass.headerBottom();
+                iceHeight=Math.min(iceHeight,gap*.65f);
+                iceCenter=content.centerX();
+                iceBottom=glass.footerTop()-Math.min(8*density,gap*.17f);
+            }
+        } else if (hasIce) {
+            content.bottom=Math.max(content.top+1,iceBottom-iceHeight-4*density);
+        }
+        iceBounds.set(iceCenter-iceWidth/2,iceBottom-iceHeight,iceCenter+iceWidth/2,iceBottom);
+        if (pin) layoutKeypad();
+        else layoutSlider();
+    }
+
+    private void layoutSlider() {
         RectF old=new RectF(track);
         track.set(glass!=null?glass.track(content,density):design.get(TRACK).bounds(content,density));
         RectF inner=new RectF(track);
@@ -255,6 +280,9 @@ final class LockFace extends ViewGroup {
         float target=reverse?track.right-track.width()*frac:track.left+track.width()*frac;
         if (!old.equals(track) || slide.start!=start || slide.end!=end) slide.configure(start,end,target);
         thumb.offsetTo(slide.position-width/2,thumb.top);
+    }
+
+    private void layoutKeypad() {
         panel.set(glass!=null?glass.panel(content,density):design.get(PANEL).bounds(content,density));
         RectF grid=new RectF(panel);
         grid.inset(Math.min(10*density,panel.width()*.05f),Math.min(10*density,panel.height()*.04f));
@@ -329,8 +357,10 @@ final class LockFace extends ViewGroup {
         focus(cv,thumb,getChildAt(0));
     }
     private void drawGlass(Canvas canvas) {
+        removeCallbacks(glassFrame);
         glass.background(canvas,art.assets,design.fit,getWidth(),getHeight(),pin);
         if (safe.isEmpty()) return;
+        int ice=pin?KEYS.length:1;
         if (pin) {
             int pressed=-1;
             for (int i=0;i<KEYS.length;i++) if (getChildAt(i).isPressed()) pressed=i;
@@ -339,12 +369,15 @@ final class LockFace extends ViewGroup {
         } else {
             ZonedDateTime now=ZonedDateTime.now();
             thumb.offsetTo(slide.position-thumb.width()/2,thumb.top);
-            glass.face(canvas,content,track,thumb,clock.format(now),date.format(now),battery,density,slide.dragging,
-                getWidth(),getHeight(),art.assets.channelImage);
+            float powerBottom=getChildCount()>ice?iceBounds.top-4*density:glass.footerTop();
+            boolean animate=active && !leaving && isShown() && ValueAnimator.areAnimatorsEnabled();
+            long frameTime=animate?SystemClock.uptimeMillis():0;
+            int delay=glass.face(canvas,content,track,thumb,clock.format(now),date.format(now),battery,
+                density,slide.dragging,powerBottom,art.assets.channelImage,frameTime);
+            if (delay>0) postDelayed(glassFrame,delay);
             if (!isInTouchMode()) focus(canvas,thumb,getChildAt(0));
         }
         glass.status(canvas,getWidth(),preview?5:NoticeService.count,battery);
-        int ice=pin?KEYS.length:1;
         if (getChildCount()>ice) {
             View button=getChildAt(ice);
             glass.ice(canvas,iceBounds,button.isPressed(),density);

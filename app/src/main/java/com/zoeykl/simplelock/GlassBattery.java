@@ -72,23 +72,23 @@ final class GlassBattery {
         gradient(53,107,options.ramp(Tone.SHELL,0xFF273844,0xFFE1EFF3,0xFF89A6B0,0xFF142530,0xFF597282),
             new float[]{0,.19f,.43f,.71f,1});
         canvas.drawRoundRect(240,53,273,107,9,9,paint);
-        tint(0xA6EEFCFF);
+        tint(options.shade(Tone.SHELL,0xA6EEFCFF));
         canvas.drawRoundRect(249,58,271,60,1,1,paint);
-        tint(0xAE182A36);
+        tint(options.shade(Tone.SHELL,0xAE182A36));
         canvas.drawRoundRect(264,61,271,99,4,4,paint);
 
         gradient(12,148,options.ramp(Tone.SHELL,
             0xFFF4FFFF,0xFF718A99,0xFFB7CDD3,0xFF253A49,0xFF0B1722,0xFF849DA7,0xFF151F2A),
             new float[]{0,.10f,.22f,.47f,.77f,.92f,1});
         canvas.drawRoundRect(body,24,24,paint);
-        tint(0xFF0B1D26);
+        tint(options.shade(Tone.SHELL,0xFF0B1D26));
         canvas.drawRoundRect(17,20,244,140,21,21,paint);
 
         outline.reset();
         outline.addRoundRect(cell,17,17,Path.Direction.CW);
         int inner=canvas.save();
         canvas.clipPath(outline);
-        gradient(28,132,new int[]{0xFF112832,0xFF090F18,0xFF0B1821,0xFF213741},null);
+        gradient(28,132,options.ramp(Tone.UNLIT,0xFF112832,0xFF090F18,0xFF0B1821,0xFF213741),null);
         canvas.drawRect(cell,paint);
 
         gradient(28,132,options.ramp(Tone.UNLIT,0xFF37505C,0xFF223541,0xFF10212D,0xFF29414B),
@@ -112,18 +112,18 @@ final class GlassBattery {
             new float[]{0,.44f,1});
         canvas.drawPath(highlight,paint);
         use(new LinearGradient(cell.left,0,cell.right,0,
-            new int[]{0x8BC9EEF0,0x00C9EEF0,0x00C9EEF0,0x89C9EEF0},
+            options.ramp(Tone.SHELL,0x8BC9EEF0,0x00C9EEF0,0x00C9EEF0,0x89C9EEF0),
             new float[]{0,.09f,.92f,1},Shader.TileMode.CLAMP));
         canvas.drawRect(cell,paint);
         canvas.restoreToCount(inner);
 
-        tint(0x84E8FAFD);
+        tint(options.shade(Tone.SHELL,0x84E8FAFD));
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.2f);
         canvas.drawRoundRect(cell,17,17,paint);
-        tint(0xA8F1FCFE);
+        tint(options.shade(Tone.SHELL,0xA8F1FCFE));
         canvas.drawRoundRect(38,17,222,19,1,1,paint);
-        tint(0x73B7D6DD);
+        tint(options.shade(Tone.SHELL,0x73B7D6DD));
         canvas.drawRoundRect(39,141,221,143,1,1,paint);
         collar(canvas,19);
         collar(canvas,242);

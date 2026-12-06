@@ -88,7 +88,7 @@ final class GlassStatusBar {
             paint.setShader(surface);
             canvas.drawRect(0,0,width,bottom,paint);
             paint.setShader(null);
-            paint.setColor(GlassOptions.opacity(0x426B879D,surfaceAlpha));
+            paint.setColor(GlassOptions.opacity(options.shade(Tone.STATUS_SURFACE,0x426B879D),surfaceAlpha));
             canvas.drawRect(0,bottom-Math.min(bottom,density),width,bottom,paint);
         }
         paint.setColor(ink);

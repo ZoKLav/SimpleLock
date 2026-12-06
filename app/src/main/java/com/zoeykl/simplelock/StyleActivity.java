@@ -60,8 +60,6 @@ public final class StyleActivity extends SettingsPage {
                 return;
             }
             section("Themes");
-            row("Color presets","Recolor the lock face and PIN pad",()->choice("Color presets",Themes.PRESETS,-1,
-                index->Themes.preset(this,index)));
             themeActions();
             section("Canvas"); row("Background","Color, image and PIN screen tint",()->open("background"));
             section("Clock and information");
@@ -82,7 +80,9 @@ public final class StyleActivity extends SettingsPage {
                 colour("Top color","top",Design.hex(design.top));
                 colour("Bottom color","bottom",Design.hex(design.bottom));
             }
-            assetRow("Background image","wallpaper",false);
+            list("Preset wallpaper",Themes.WALLPAPER_PRESET,Themes.WALLPAPER_NAMES,Themes.WALLPAPER_IDS);
+            assetRow("Custom wallpaper","wallpaper",false);
+            if (!p.getString("wallpaper","").isEmpty()) note("The custom image takes priority over the preset wallpaper.");
             String[] fits={"Crop","Fit","Stretch"}; String current=p.getString("fit","Crop");
             row("Image scaling",current,()->choice("Image scaling",fits,Arrays.asList(fits).indexOf(current),
                 n->p.edit().putString("fit",fits[n]).apply()));
@@ -145,6 +145,8 @@ public final class StyleActivity extends SettingsPage {
             .setNegativeButton("Cancel",null).setPositiveButton("Restore",(dialog,which)->{ if (usable()) restore(a); }).show());
     }
     private void themeActions() {
+        row("Color presets","Matching colors and wallpaper for Classic and Glass",()->choice("Color presets",Themes.PRESETS,-1,
+            index->Themes.preset(this,index)));
         row("Import theme","Replace appearance with a saved theme",()->themeDocument(false));
         row("Export theme","Save appearance and artwork",()->themeDocument(true));
     }
@@ -164,8 +166,11 @@ public final class StyleActivity extends SettingsPage {
                     tones(Tone.STATUS_SURFACE,Tone.STATUS_TEXT);
                 }
                 section("Clock and date");
+                list("Clock style",GlassOptions.CLOCK_STYLE,GlassOptions.CLOCK_STYLES,GlassOptions.CLOCK_STYLES);
                 metrics(CLOCK_SIZE,CLOCK_Y,DATE_SIZE,DATE_Y);
                 tones(Tone.CLOCK,Tone.DATE);
+                if (GlassOptions.CLOCK_STYLES[1].equals(p.getString(GlassOptions.CLOCK_STYLE,GlassOptions.CLOCK_STYLES[0])))
+                    tones(Tone.FLIP_CARD,Tone.FLIP_EDGE);
                 list("Clock font",GlassOptions.CLOCK_FONT,GlassOptions.FONTS,GlassOptions.FAMILIES);
                 pattern("Time format",GlassOptions.CLOCK_PATTERN,"","System 12/24-hour setting");
                 pattern("Date format",GlassOptions.DATE_PATTERN,"EEEE, MMMM d","EEEE, MMMM d");
@@ -195,6 +200,7 @@ public final class StyleActivity extends SettingsPage {
                 tones(Tone.HANDLE,Tone.HANDLE_RIM,Tone.ARROW);
                 section("Label");
                 caption("Slider text",GlassOptions.SLIDER_TEXT,"Slide to unlock",false);
+                togglePref("Text shimmer",GlassOptions.SLIDER_SHIMMER,true,"Sweep a highlight across the caption");
                 metric(LABEL_SIZE);
                 tones(Tone.SLIDE_LABEL);
                 break;
@@ -224,8 +230,10 @@ public final class StyleActivity extends SettingsPage {
         switch (page) {
             case "glass.header":
                 keys=keys(new Metric[]{HEADER_HEIGHT,HEADER_TRANSPARENCY,STATUS_HEIGHT,CLOCK_SIZE,DATE_SIZE,CLOCK_Y,DATE_Y},
-                    new Tone[]{Tone.HEADER,Tone.HEADER_RIM,Tone.STATUS_SURFACE,Tone.STATUS_TEXT,Tone.CLOCK,Tone.DATE},
-                    GlassOptions.STATUS_VISIBLE,GlassOptions.CLOCK_FONT,GlassOptions.CLOCK_PATTERN,GlassOptions.DATE_PATTERN);
+                    new Tone[]{Tone.HEADER,Tone.HEADER_RIM,Tone.STATUS_SURFACE,Tone.STATUS_TEXT,Tone.CLOCK,Tone.DATE,
+                        Tone.FLIP_CARD,Tone.FLIP_EDGE},
+                    GlassOptions.STATUS_VISIBLE,GlassOptions.CLOCK_STYLE,GlassOptions.CLOCK_FONT,
+                    GlassOptions.CLOCK_PATTERN,GlassOptions.DATE_PATTERN);
                 break;
             case "glass.footer":
                 keys=keys(new Metric[]{FOOTER_HEIGHT,FOOTER_TRANSPARENCY},new Tone[]{Tone.FOOTER,Tone.FOOTER_RIM});
@@ -234,7 +242,8 @@ public final class StyleActivity extends SettingsPage {
                 Assets.use(this,GlassOptions.CHANNEL_IMAGE,null);
                 keys=keys(new Metric[]{CHANNEL_WIDTH,CHANNEL_HEIGHT,CHANNEL_Y,CHANNEL_IMAGE_OPACITY,HANDLE_SIZE,LABEL_SIZE},
                     new Tone[]{Tone.CHANNEL,Tone.CHANNEL_RIM,Tone.HANDLE,Tone.HANDLE_RIM,Tone.ARROW,Tone.SLIDE_LABEL},
-                    GlassOptions.CHANNEL_FIT,GlassOptions.CHANNEL_SHAPE,GlassOptions.HANDLE_SHAPE,GlassOptions.SLIDER_TEXT);
+                    GlassOptions.CHANNEL_FIT,GlassOptions.CHANNEL_SHAPE,GlassOptions.HANDLE_SHAPE,
+                    GlassOptions.SLIDER_TEXT,GlassOptions.SLIDER_SHIMMER);
                 break;
             case "glass.battery":
                 keys=keys(new Metric[]{BATTERY_WIDTH,BATTERY_HEIGHT,BATTERY_Y,CHARGE_DIM},

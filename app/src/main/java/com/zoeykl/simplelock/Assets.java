@@ -18,6 +18,8 @@ final class Assets {
     static Assets load(Context c,Design design) {
         Assets assets=new Assets(); File dir=Store.assetDir(c);
         assets.wallpaper=bitmap(dir,design.wallpaper);
+        if (assets.wallpaper==null && design.presetWallpaper!=0)
+            assets.wallpaper=BitmapFactory.decodeResource(c.getResources(),design.presetWallpaper);
         if (design.glass) {
             assets.channelImage=bitmap(dir,Store.of(c).getString(GlassOptions.CHANNEL_IMAGE,""));
             GlassWallpaper.prepare(assets);

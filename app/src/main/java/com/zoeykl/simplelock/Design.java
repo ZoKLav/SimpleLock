@@ -90,6 +90,7 @@ final class Design {
     static String keyPrefix(int index) { return index<0?"":"pad"+index+"."; }
     final int top,bottom,veil;
     final boolean glass;
+    final int presetWallpaper;
     final String wallpaper,fit;
     Design(Context c) {
         SharedPreferences p=Store.of(c);
@@ -102,6 +103,7 @@ final class Design {
         top=glass?0xFF324956:color(p.getString("top","FF22382F")); bottom=glass?0xFF0B151C:color(p.getString("bottom","FF0D1513"));
         veil=glass?0xB9000C15:color(p.getString("veil","A8000000"));
         wallpaper=p.getString("wallpaper",""); fit=p.getString("fit","Crop");
+        presetWallpaper=Themes.wallpaperResource(p.getString(Themes.WALLPAPER_PRESET,""));
     }
     Look get(Part part) { return styles.get(part); }
     static int color(String hex) {

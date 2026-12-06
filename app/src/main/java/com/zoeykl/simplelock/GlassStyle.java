@@ -4,6 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
@@ -21,23 +22,43 @@ final class GlassStyle {
     static final String ALWAYS="Always", PLUGGED="When plugged in", HIDDEN="Hidden";
 
     private static final Typeface TEXT=Typeface.create("sans-serif",Typeface.NORMAL);
+    private static final int FRAME_MILLIS=32, SHIMMER_MILLIS=1500, SHIMMER_PERIOD=3800;
 
     private final GlassWallpaper wallpaper=new GlassWallpaper();
     private final GlassOptions options;
     private final GlassBattery battery;
     private final GlassStatusBar statusBar;
     private final Typeface clockFont;
+    private final GlassFlipClock flipClock;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint imagePaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Path mask=new Path(),highlight=new Path();
-    private final RectF edge=new RectF();
+    private final RectF edge=new RectF(),header=new RectF(),footer=new RectF();
     private final Rect inkBounds=new Rect();
+    private final Matrix shimmerMatrix=new Matrix();
+    private final LinearGradient shimmer;
+    private final int labelColor,shimmerBase;
+    private float clockSafeTop;
+    private long shimmerSince;
 
     GlassStyle(GlassOptions options) {
         this.options=options;
         this.battery=new GlassBattery(options);
         this.statusBar=new GlassStatusBar(options);
         this.clockFont=Typeface.create(options.clockFamily,Typeface.NORMAL);
+        this.flipClock=options.flipClock?new GlassFlipClock(options,clockFont):null;
+        this.labelColor=options.color(Tone.SLIDE_LABEL);
+        int alpha=Color.alpha(labelColor);
+        this.shimmerBase=Color.argb(alpha,(int)(Color.red(labelColor)*.64f),
+            (int)(Color.green(labelColor)*.64f),(int)(Color.blue(labelColor)*.64f));
+        this.shimmer=options.sliderShimmer && alpha>0?new LinearGradient(-1,0,1,0,
+            new int[]{shimmerBase,labelColor,Color.argb(alpha,255,255,255),labelColor,shimmerBase},
+            new float[]{0,.32f,.5f,.68f,1},Shader.TileMode.CLAMP):null;
+    }
+
+    void resetMotion() {
+        shimmerSince=0;
+        if (flipClock!=null) flipClock.reset();
     }
 
     float layoutStatus(RectF safe,Rect cutout,int waterfallTop,float density) {
@@ -50,14 +71,25 @@ final class GlassStyle {
         statusBar.draw(canvas,width,unread,showsPower(power)?power:null);
     }
 
-    RectF track(RectF safe,float d) {
-        float footer=footerHeight(safe,d);
-        float width=Math.min(406*d,safe.width()*options.fraction(CHANNEL_WIDTH));
-        float height=Math.min(options.number(CHANNEL_HEIGHT)*d,footer*.88f);
-        float room=footer-height;
+    void layoutFace(RectF available,int width,float d) {
+        float maxHeight=available.height()*.46f;
+        float headerHeight=Math.min(options.number(HEADER_HEIGHT)*d,maxHeight);
+        float footerHeight=Math.min(options.number(FOOTER_HEIGHT)*d,maxHeight);
+        clockSafeTop=available.top;
+        header.set(0,options.statusVisible?available.top:0,width,available.top+headerHeight);
+        footer.set(0,available.bottom-footerHeight,width,available.bottom);
+    }
+
+    float headerBottom() { return header.bottom; }
+    float footerTop() { return footer.top; }
+
+    RectF track(RectF available,float d) {
+        float width=Math.min(406*d,available.width()*options.fraction(CHANNEL_WIDTH));
+        float height=Math.min(options.number(CHANNEL_HEIGHT)*d,footer.height()*.88f);
+        float room=footer.height()-height;
         float pad=Math.min(3*d,room*.25f);
-        float y=safe.bottom-footer+pad+(room-2*pad)*options.fraction(CHANNEL_Y);
-        return centered(safe.centerX(),y,width,height);
+        float y=footer.top+pad+(room-2*pad)*options.fraction(CHANNEL_Y);
+        return centered(footer.centerX(),y,width,height);
     }
 
     RectF thumb(RectF inner) {
@@ -70,10 +102,6 @@ final class GlassStyle {
         float width=Math.min(352*d,safe.width()*options.fraction(PIN_WIDTH));
         float height=Math.min(options.number(PIN_HEIGHT)*d,safe.height()*.92f);
         return centered(safe.centerX(),safe.centerY()-height/2,width,height);
-    }
-
-    private float footerHeight(RectF safe,float d) {
-        return Math.min(options.number(FOOTER_HEIGHT)*d,safe.height()*.46f);
     }
 
     boolean showsPower(PowerReading power) {
@@ -89,39 +117,48 @@ final class GlassStyle {
         wallpaper.draw(canvas,assets,fit,w,h,pin?options.color(Tone.PIN_VEIL):0);
     }
 
-    void face(Canvas canvas,RectF safe,RectF track,RectF thumb,String time,String date,PowerReading power,
-              float d,boolean dragging,int viewportWidth,int viewportHeight,Bitmap channelImage) {
-        float center=safe.centerX();
-        float clockHeight=Math.min(options.number(HEADER_HEIGHT)*d,safe.height()*.46f);
-        float headerBottom=safe.top+clockHeight;
-        float dockTop=safe.bottom-footerHeight(safe,d);
-        RectF header=new RectF(0,0,viewportWidth,headerBottom);
-        RectF dock=new RectF(0,dockTop,viewportWidth,viewportHeight);
+    int face(Canvas canvas,RectF available,RectF track,RectF thumb,String time,String date,PowerReading power,
+             float d,boolean dragging,float powerBottom,Bitmap channelImage,long animationTime) {
+        float center=header.centerX();
+        float clockHeight=header.bottom-clockSafeTop;
+        float headerBottom=header.bottom;
+        float dockTop=footer.top;
         if (showsPower(power) && power.plugged && headerBottom<dockTop) {
             int strength=Math.round(255*options.fraction(CHARGE_DIM));
-            use(new LinearGradient(0,headerBottom,0,dockTop,
-                new int[]{GlassOptions.opacity(0xB4091321,strength),GlassOptions.opacity(0xD6040810,strength),
-                    GlassOptions.opacity(0xD9060B13,strength)},
+            int[] stops=options.ramp(Tone.STATUS_SURFACE,0xB4091321,0xD6040810,0xD9060B13);
+            for (int i=0;i<stops.length;i++) stops[i]=GlassOptions.opacity(stops[i],strength);
+            use(new LinearGradient(0,headerBottom,0,dockTop,stops,
                 new float[]{0,.48f,1},Shader.TileMode.CLAMP));
-            canvas.drawRect(0,headerBottom,viewportWidth,dockTop,paint);
+            canvas.drawRect(0,headerBottom,header.right,dockTop,paint);
         }
 
         shelf(canvas,header,true,d);
-        shelf(canvas,dock,false,d);
-        float textWidth=Math.min(430*d,safe.width()*.89f);
-        headerText(canvas,time,safe.top,clockHeight,center,textWidth,options.fraction(CLOCK_Y),
-            Math.min(options.number(CLOCK_SIZE)*d,clockHeight*.60f),options.color(Tone.CLOCK),clockFont);
-        headerText(canvas,date,safe.top,clockHeight,center,textWidth,options.fraction(DATE_Y),
+        shelf(canvas,footer,false,d);
+        float textWidth=Math.min(430*d,available.width()*.89f);
+        float clockSize=options.number(CLOCK_SIZE)*d;
+        boolean flipping=false;
+        if (flipClock==null) {
+            headerText(canvas,time,center,textWidth,options.fraction(CLOCK_Y),
+                Math.min(clockSize,clockHeight*.60f),options.color(Tone.CLOCK),clockFont);
+        } else {
+            float tileHeight=Math.min(clockSize*1.05f,clockHeight*.54f);
+            float y=headerPosition(options.fraction(CLOCK_Y),tileHeight/2+2*d);
+            flipping=flipClock.draw(canvas,time,center,y,tileHeight,textWidth,animationTime);
+        }
+        headerText(canvas,date,center,textWidth,options.fraction(DATE_Y),
             Math.min(options.number(DATE_SIZE)*d,clockHeight*.24f),options.color(Tone.DATE),TEXT);
-        if (showsPower(power)) power(canvas,center,track.width(),headerBottom,dockTop,power,d);
-        slider(canvas,track,thumb,d,dragging,channelImage);
+        if (showsPower(power)) power(canvas,center,track.width(),headerBottom,powerBottom,power,d);
+        int sliderDelay=slider(canvas,track,thumb,d,dragging,channelImage,animationTime);
+        return flipping?(sliderDelay==0?FRAME_MILLIS:Math.min(FRAME_MILLIS,sliderDelay)):sliderDelay;
     }
 
-    private void headerText(Canvas canvas,String value,float top,float height,float x,float width,float position,
-                            float size,int color,Typeface font) {
-        float pad=Math.min(height/2,size*.65f);
-        float center=Mechanics.clamp(top+height*position,top+pad,top+height-pad);
-        text(canvas,value,x,center,size,width,color,font);
+    private float headerPosition(float position,float inset) {
+        float pad=Math.min((header.bottom-clockSafeTop)/2,inset);
+        return Mechanics.clamp(header.top+header.height()*position,clockSafeTop+pad,header.bottom-pad);
+    }
+
+    private void headerText(Canvas canvas,String value,float x,float width,float position,float size,int color,Typeface font) {
+        text(canvas,value,x,headerPosition(position,size*.65f),size,width,color,font);
     }
 
     private void shelf(Canvas canvas,RectF bounds,boolean header,float d) {
@@ -144,9 +181,9 @@ final class GlassStyle {
 
         float y=header?bounds.bottom:bounds.top;
         float rim=Math.max(1,1.15f*d);
-        tint(header?0x93253A4E:options.color(Tone.FOOTER_RIM));
+        tint(header?options.shade(fill,0x93253A4E):options.color(Tone.FOOTER_RIM));
         canvas.drawRect(bounds.left,y-rim,bounds.right,y,paint);
-        tint(header?options.color(Tone.HEADER_RIM):0xA5111C2C);
+        tint(header?options.color(Tone.HEADER_RIM):options.shade(fill,0xA5111C2C));
         canvas.drawRect(bounds.left,y,bounds.right,y+rim,paint);
         float edge=header?y+rim:y-rim;
         float outside=edge+(header?5*d:-5*d);
@@ -169,13 +206,13 @@ final class GlassStyle {
         float width=Math.min(laneWidth*.60f,(power.plugged?140:72)*d);
         float height=Math.min(room*.58f,27*d);
         RectF chip=centered(center,top+Math.min((room-height)/2,12*d),width,height);
-        pane(canvas,chip,height/2,d,0xA30F283C,false);
+        pane(canvas,chip,height/2,d,Tone.STATUS_SURFACE,false);
         text(canvas,label,chip.centerX(),chip.centerY(),Math.min(12*d,height*.57f),width*.78f,
             options.color(Tone.POWER_TEXT),TEXT);
     }
 
-    private void slider(Canvas canvas,RectF track,RectF thumb,float d,boolean dragging,Bitmap channelImage) {
-        if (track.isEmpty() || thumb.isEmpty()) return;
+    private int slider(Canvas canvas,RectF track,RectF thumb,float d,boolean dragging,Bitmap channelImage,long now) {
+        if (track.isEmpty() || thumb.isEmpty()) return 0;
         float corner=options.roundChannel?track.height()/2:Math.min(8*d,track.height()*.15f);
         shadow(canvas,track,corner,d);
         use(new LinearGradient(0,track.top,0,track.bottom,options.ramp(Tone.CHANNEL_RIM,
@@ -191,18 +228,41 @@ final class GlassStyle {
             new float[]{0,.20f,.49f,.51f,1},Shader.TileMode.CLAMP));
         canvas.drawRoundRect(well,innerCorner,innerCorner,paint);
         if (channelImage!=null) drawChannelImage(canvas,channelImage,well,innerCorner);
-        stroke(canvas,well,innerCorner,0xBC050F1A,Math.min(1.1f*d,lip));
+        stroke(canvas,well,innerCorner,options.shade(Tone.CHANNEL,0xBC050F1A),Math.min(1.1f*d,lip));
 
         float labelWidth=well.width()-2*(thumb.width()+Math.min(8*d,well.width()*.05f));
-        text(canvas,options.sliderText,well.centerX(),well.centerY(),
-            Math.min(options.number(LABEL_SIZE)*d,well.height()*.50f),labelWidth,options.color(Tone.SLIDE_LABEL),TEXT);
+        float labelSize=Math.min(options.number(LABEL_SIZE)*d,well.height()*.50f);
+        int nextFrame=sliderLabel(canvas,well,labelWidth,labelSize,dragging?0:now);
         if (dragging && thumb.centerX()>well.left+well.height()/2) {
             float y=well.bottom-Math.min(6*d,well.height()*.14f);
-            use(new LinearGradient(well.left,0,thumb.centerX(),0,0x0056D8F5,0xD692F9FF,Shader.TileMode.CLAMP));
+            use(new LinearGradient(well.left,0,thumb.centerX(),0,options.ramp(Tone.CHANNEL_RIM,0x0056D8F5,0xD692F9FF),
+                null,Shader.TileMode.CLAMP));
             paint.setStrokeWidth(Math.min(1.5f*d,lip)); paint.setStrokeCap(Paint.Cap.ROUND);
             canvas.drawLine(well.left+well.height()/2,y,thumb.centerX(),y,paint);
         }
         knob(canvas,thumb,d,dragging);
+        return nextFrame;
+    }
+
+    private int sliderLabel(Canvas canvas,RectF well,float width,float size,long now) {
+        if (now==0 || shimmer==null || width<1 || size<1) {
+            text(canvas,options.sliderText,well.centerX(),well.centerY(),size,width,labelColor,TEXT);
+            return 0;
+        }
+        if (shimmerSince==0) shimmerSince=now;
+        int phase=(int)((now-shimmerSince)%SHIMMER_PERIOD);
+        if (phase>=SHIMMER_MILLIS) {
+            text(canvas,options.sliderText,well.centerX(),well.centerY(),size,width,shimmerBase,TEXT);
+            return SHIMMER_PERIOD-phase;
+        }
+        float band=width*.18f;
+        float travel=width/2+band;
+        float center=well.centerX()-travel+2*travel*phase/SHIMMER_MILLIS;
+        shimmerMatrix.setScale(band,1);
+        shimmerMatrix.postTranslate(center,0);
+        shimmer.setLocalMatrix(shimmerMatrix);
+        text(canvas,options.sliderText,well.centerX(),well.centerY(),size,width,labelColor,TEXT,shimmer);
+        return Math.min(FRAME_MILLIS,SHIMMER_MILLIS-phase);
     }
 
     private void drawChannelImage(Canvas canvas,Bitmap image,RectF well,float radius) {
@@ -262,13 +322,13 @@ final class GlassStyle {
         use(new LinearGradient(0,cy-radius*.36f,0,cy+radius*.36f,
             options.ramp(Tone.ARROW,0xFF4A748B,0xFF224358,0xFF417088),null,Shader.TileMode.CLAMP));
         canvas.drawPath(arrow,paint);
-        tint(0xB5E4F4FB); paint.setStyle(Paint.Style.STROKE);
+        tint(options.shade(Tone.HANDLE,0xB5E4F4FB)); paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(.7f,radius*.038f));
         canvas.drawPath(arrow,paint);
     }
 
     void keypad(Canvas canvas,RectF panel,RectF[] cells,String prompt,String[] keys,int pressed,float d) {
-        pane(canvas,panel,Math.min(24*d,panel.width()*.085f),d,options.color(Tone.PIN_PANEL),true);
+        pane(canvas,panel,Math.min(24*d,panel.width()*.085f),d,Tone.PIN_PANEL,true);
         text(canvas,prompt,panel.centerX(),panel.top+panel.height()*.105f,Math.min(23*d,panel.height()*.105f),
             panel.width()*.83f,options.color(Tone.PIN_TEXT),TEXT);
         for (int i=0;i<keys.length;i++) {
@@ -277,7 +337,7 @@ final class GlassStyle {
             if (cap.isEmpty()) continue;
             float radius=Math.min(13*d,cap.height()*.26f);
             if (i==pressed) cap.offset(0,Math.min(d,cap.height()*.05f));
-            pane(canvas,cap,radius,.48f*d,options.color(i==pressed?Tone.PIN_PRESS:Tone.PIN_KEY),false);
+            pane(canvas,cap,radius,.48f*d,i==pressed?Tone.PIN_PRESS:Tone.PIN_KEY,false);
             text(canvas,keys[i],cap.centerX(),cap.centerY(),Math.min(27*d,cap.height()*.5f),
                 cap.width()*.80f,options.color(Tone.PIN_TEXT),TEXT);
         }
@@ -287,12 +347,12 @@ final class GlassStyle {
         if (bounds.isEmpty()) return;
         RectF button=new RectF(bounds);
         button.inset(Math.min(3*d,button.width()*.05f),Math.min(3*d,button.height()*.08f));
-        pane(canvas,button,button.height()/2,.55f*d,options.color(pressed?Tone.PIN_PRESS:Tone.ICE),false);
+        pane(canvas,button,button.height()/2,.55f*d,pressed?Tone.PIN_PRESS:Tone.ICE,false);
         text(canvas,"ICE",button.centerX(),button.centerY(),Math.min(13*d,button.height()*.45f),
             button.width()*.80f,options.color(Tone.PIN_TEXT),TEXT);
     }
 
-    private void pane(Canvas canvas,RectF box,float radius,float d,int tone,boolean deep) {
+    private void pane(Canvas canvas,RectF box,float radius,float d,Tone tone,boolean deep) {
         if (box.width()<1 || box.height()<1) return;
         float bevel=Math.min(2.5f*d,Math.min(box.width(),box.height())*.06f);
         shadow(canvas,box,radius,d);
@@ -301,12 +361,12 @@ final class GlassStyle {
         int clipped=canvas.save();
         canvas.clipPath(mask);
         wallpaper.frost(canvas,deep?255:228);
-        tint(tone);
+        tint(options.color(tone));
         canvas.drawRect(box,paint);
 
-        use(new LinearGradient(0,box.top,0,box.bottom,new int[]{
-            0x46DDF9FF,0x283F7194,0x1B081729,0x07071627,0x4A50C1E4
-        },new float[]{0,.24f,.61f,.80f,1},Shader.TileMode.CLAMP));
+        use(new LinearGradient(0,box.top,0,box.bottom,
+            options.ramp(tone,0x46DDF9FF,0x283F7194,0x1B081729,0x07071627,0x4A50C1E4),
+            new float[]{0,.24f,.61f,.80f,1},Shader.TileMode.CLAMP));
         canvas.drawRect(box,paint);
 
         float w=box.width(),h=box.height();
@@ -317,21 +377,21 @@ final class GlassStyle {
         highlight.cubicTo(box.left+w*.74f,box.top+h*.24f,box.left+w*.33f,box.top+h*.64f,box.left,box.top+h*.47f);
         highlight.close();
         use(new LinearGradient(box.left,box.top,box.right,box.top+h*.54f,
-            new int[]{0x92F3FEFF,0x28D6F7FF,0x12C7EFFF},new float[]{0,.54f,1},Shader.TileMode.CLAMP));
+            options.ramp(tone,0x92F3FEFF,0x28D6F7FF,0x12C7EFFF),new float[]{0,.54f,1},Shader.TileMode.CLAMP));
         canvas.drawPath(highlight,paint);
 
         edge.set(box);
         edge.inset(bevel,bevel);
         if (!edge.isEmpty()) {
             use(new LinearGradient(0,edge.top,0,edge.bottom,
-                new int[]{0xA9DDF8FF,0x1CFFFFFF,0xA9092437,0x61ADE7F5},null,Shader.TileMode.CLAMP));
+                options.ramp(tone,0xA9DDF8FF,0x1CFFFFFF,0xA9092437,0x61ADE7F5),null,Shader.TileMode.CLAMP));
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Math.max(.6f,bevel*.62f));
             float innerRadius=Math.max(0,radius-bevel);
             canvas.drawRoundRect(edge,innerRadius,innerRadius,paint);
         }
         canvas.restoreToCount(clipped);
         use(new LinearGradient(box.left,box.top,box.right,box.bottom,
-            new int[]{0xFFF3FDFF,0xAD88BCDA,0x8244718C,0xD6B6F0FA},
+            options.ramp(tone,0xFFF3FDFF,0xAD88BCDA,0x8244718C,0xD6B6F0FA),
             new float[]{0,.27f,.66f,1},Shader.TileMode.CLAMP));
         paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Math.max(1,bevel*.72f));
         canvas.drawRoundRect(box,radius,radius,paint);
@@ -352,8 +412,13 @@ final class GlassStyle {
     }
 
     private void text(Canvas canvas,String value,float x,float y,float size,float width,int ink,Typeface font) {
+        text(canvas,value,x,y,size,width,ink,font,null);
+    }
+
+    private void text(Canvas canvas,String value,float x,float y,float size,float width,int ink,Typeface font,Shader shader) {
         if (value.isEmpty() || width<1 || size<1 || Color.alpha(ink)==0) return;
-        tint(ink);
+        tint(shader==null?ink:Color.WHITE);
+        paint.setShader(shader);
         paint.setTypeface(font); paint.setTextSize(size);
         float actual=paint.measureText(value);
         if (actual>width) {
@@ -364,6 +429,7 @@ final class GlassStyle {
         paint.setShadowLayer(Math.max(1,size*.075f),0,Math.max(1,size*.06f),0xD7011023);
         canvas.drawText(value,x-inkBounds.exactCenterX(),y-inkBounds.exactCenterY(),paint);
         paint.clearShadowLayer();
+        paint.setShader(null);
     }
 
     private void use(Shader shader) {

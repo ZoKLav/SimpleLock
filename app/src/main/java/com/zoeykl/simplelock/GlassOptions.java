@@ -11,23 +11,26 @@ final class GlassOptions {
     static final String SLIDER_TEXT="glass.sliderText";
     static final String CLOCK_PATTERN="glass.clockPattern", DATE_PATTERN="glass.datePattern";
     static final String CLOCK_FONT="glass.clockFont";
+    static final String CLOCK_STYLE="glass.clockStyle";
+    static final String SLIDER_SHIMMER="glass.sliderShimmer";
     static final String BATTERY_VISIBILITY="glass.batteryVisibility";
     static final String STATUS_VISIBLE="glass.statusVisible";
     static final String[] SHAPES={"Round","Rectangle"};
     static final String[] IMAGE_FITS={"Crop","Fit","Stretch"};
     static final String[] FONTS={"Light sans serif","Sans serif","Serif","Monospace"};
     static final String[] FAMILIES={"sans-serif-light","sans-serif","serif","monospace"};
+    static final String[] CLOCK_STYLES={"Digital","Flip"};
     static final String[] VISIBILITIES={"Always","When plugged in","Hidden"};
 
     enum Metric {
-        HEADER_HEIGHT("headerHeight","Header height",138,54,300,"dp"),
+        HEADER_HEIGHT("headerHeight","Header height",170,54,300,"dp"),
         FOOTER_HEIGHT("footerHeight","Footer height",113,50,280,"dp"),
         HEADER_TRANSPARENCY("headerTransparency","Header transparency",0,0,100,"%"),
         FOOTER_TRANSPARENCY("footerTransparency","Footer transparency",0,0,100,"%"),
         STATUS_HEIGHT("statusHeight","Status bar height",22,16,44,"dp"),
         CLOCK_SIZE("clockSize","Clock size",70,16,165,"dp"),
         DATE_SIZE("dateSize","Date size",17,8,55,"dp"),
-        CLOCK_Y("clockY","Clock position in header",43,0,100,"%"),
+        CLOCK_Y("clockY","Clock position in header",50,0,100,"%"),
         DATE_Y("dateY","Date position in header",82.5f,0,100,"%"),
         CHANNEL_WIDTH("channelWidth","Channel width",87,45,96,"%"),
         CHANNEL_HEIGHT("channelHeight","Channel height",66,30,140,"dp"),
@@ -61,6 +64,8 @@ final class GlassOptions {
         STATUS_TEXT("statusText","Status bar icons and text","FFEEF9FC"),
         CLOCK("clockColor","Clock text","FFF5FEFF"),
         DATE("dateColor","Date text","FFCEEBF5"),
+        FLIP_CARD("flipCard","Flip card tint","FF243746"),
+        FLIP_EDGE("flipEdge","Flip card edge","FF557280"),
         FOOTER("footerColor","Footer tint","E0172430"),
         FOOTER_RIM("footerRim","Footer edge","A9CEDFE6"),
         CHANNEL("channelColor","Channel tint","FF152B42"),
@@ -93,7 +98,7 @@ final class GlassOptions {
 
     private final EnumMap<Metric,Float> metrics=new EnumMap<>(Metric.class);
     private final EnumMap<Tone,Integer> tones=new EnumMap<>(Tone.class);
-    final boolean roundChannel,roundHandle,statusVisible;
+    final boolean roundChannel,roundHandle,statusVisible,flipClock,sliderShimmer;
     final String channelFit,sliderText,clockFamily,batteryVisibility;
 
     GlassOptions(SharedPreferences prefs) {
@@ -102,6 +107,8 @@ final class GlassOptions {
         roundChannel=!SHAPES[1].equals(prefs.getString(CHANNEL_SHAPE,SHAPES[0]));
         roundHandle=!SHAPES[1].equals(prefs.getString(HANDLE_SHAPE,SHAPES[0]));
         statusVisible=prefs.getBoolean(STATUS_VISIBLE,true);
+        flipClock=CLOCK_STYLES[1].equals(prefs.getString(CLOCK_STYLE,CLOCK_STYLES[0]));
+        sliderShimmer=prefs.getBoolean(SLIDER_SHIMMER,true);
         channelFit=prefs.getString(CHANNEL_FIT,IMAGE_FITS[0]);
         sliderText=prefs.getString(SLIDER_TEXT,"Slide to unlock");
         clockFamily=prefs.getString(CLOCK_FONT,FAMILIES[0]);
@@ -126,20 +133,25 @@ final class GlassOptions {
     int[] ramp(Tone item,int... standard) {
         int chosen=color(item);
         if (chosen==item.initialColor) return standard;
-        float pivot=lightness(item.initialColor);
-        for (int i=0;i<standard.length;i++) {
-            int stop=standard[i];
-            float level=lightness(stop);
-            boolean lighter=level>=pivot;
-            float scale=lighter?(level-pivot)/Math.max(.01f,1-pivot):(pivot-level)/Math.max(.01f,pivot);
-            int extreme=lighter?255:0;
-            int opacity=Math.min(255,Math.round(Color.alpha(stop)*Color.alpha(chosen)/(float)Color.alpha(item.initialColor)));
-            standard[i]=Color.argb(opacity,
-                blend(Color.red(chosen),extreme,scale),
-                blend(Color.green(chosen),extreme,scale),
-                blend(Color.blue(chosen),extreme,scale));
-        }
+        for (int i=0;i<standard.length;i++) standard[i]=recolor(standard[i],item.initialColor,chosen);
         return standard;
+    }
+
+    int shade(Tone item,int standard) {
+        int chosen=color(item);
+        return chosen==item.initialColor?standard:recolor(standard,item.initialColor,chosen);
+    }
+
+    private static int recolor(int stop,int initial,int chosen) {
+        float pivot=lightness(initial),level=lightness(stop);
+        boolean lighter=level>=pivot;
+        float scale=lighter?(level-pivot)/Math.max(.01f,1-pivot):(pivot-level)/Math.max(.01f,pivot);
+        int extreme=lighter?255:0;
+        int opacity=Math.min(255,Math.round(Color.alpha(stop)*Color.alpha(chosen)/(float)Color.alpha(initial)));
+        return Color.argb(opacity,
+            blend(Color.red(chosen),extreme,scale),
+            blend(Color.green(chosen),extreme,scale),
+            blend(Color.blue(chosen),extreme,scale));
     }
 
     static int opacity(int color,int alpha) {

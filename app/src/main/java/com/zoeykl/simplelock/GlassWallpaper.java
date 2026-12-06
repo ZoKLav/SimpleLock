@@ -49,7 +49,7 @@ final class GlassWallpaper {
             position(w,h);
             background=new LinearGradient(0,0,w*.72f,h,
                 new int[]{0xFF082336,0xFF123F54,0xFF0A1C2F},null,Shader.TileMode.CLAMP);
-            darkening=new LinearGradient(0,0,0,h,new int[]{0x27000613,0x00000613,0x67000412},
+            darkening=new LinearGradient(0,0,0,h,new int[]{0x27000000,0x00000000,0x67000000},
                 new float[]{0,.52f,1},Shader.TileMode.CLAMP);
         }
         useShader(background);
