@@ -2,6 +2,15 @@
 
 **SimpleLock by ZoeyKL**
 
+## 1.9 — Seven wallpaper presets
+
+- Added Blue Lightning, Green Forest, Yellow Summer, Black & Gold Luxury, Pink Pupper, Brown Truck, and Cyberpunk Cyangenta to the color presets for Classic and Glass.
+- Bundled matching WebP wallpaper artwork for all seven presets. The wallpaper picker also offers each image independently of its palette, and theme archives retain the bundled wallpaper selection.
+
+## 1.8.2 — Glass header spacing
+
+- Increased the default Glass header height from 138 dp to 170 dp to give the flip clock and date more vertical separation.
+
 ## 1.8.1 — Red & black wallpaper
 
 - Replaced the bundled Red & black wallpaper in Classic and Glass with the updated red honeycomb artwork, including the diagonal metallic trim.
