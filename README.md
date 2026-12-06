@@ -8,7 +8,38 @@ SimpleLock is a customizable slide-to-unlock screen for Android 10 and later. I 
 
 ## Screenshots
 
-TBA
+<table>
+  <tr>
+    <td width="25%"><img src="screenshots/Screenshot_20261205-191838_SimpleLock.png" alt="SimpleLock screenshot 1" width="220"></td>
+    <td width="25%"><img src="screenshots/Screenshot_20261205-191850_SimpleLock.png" alt="SimpleLock screenshot 2" width="220"></td>
+    <td width="25%"><img src="screenshots/Screenshot_20261205-191859_SimpleLock.png" alt="SimpleLock screenshot 3" width="220"></td>
+    <td width="25%"><img src="screenshots/Screenshot_20261205-191914_SimpleLock.png" alt="SimpleLock screenshot 4" width="220"></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/Screenshot_20261205-191924_SimpleLock.png" alt="SimpleLock screenshot 5" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-191932_SimpleLock.png" alt="SimpleLock screenshot 6" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-191941_SimpleLock.png" alt="SimpleLock screenshot 7" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-191949_SimpleLock.png" alt="SimpleLock screenshot 8" width="220"></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/Screenshot_20261205-191957_SimpleLock.png" alt="SimpleLock screenshot 9" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-192006_SimpleLock.png" alt="SimpleLock screenshot 10" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-192056_SimpleLock.png" alt="SimpleLock screenshot 11" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-192104_SimpleLock.png" alt="SimpleLock screenshot 12" width="220"></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/Screenshot_20261205-192114_SimpleLock.png" alt="SimpleLock screenshot 13" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-192122_SimpleLock.png" alt="SimpleLock screenshot 14" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-192129_SimpleLock.png" alt="SimpleLock screenshot 15" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-192140_SimpleLock.png" alt="SimpleLock screenshot 16" width="220"></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/Screenshot_20261205-192148_SimpleLock.png" alt="SimpleLock screenshot 17" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-192159_SimpleLock.png" alt="SimpleLock screenshot 18" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-192216_SimpleLock.png" alt="SimpleLock screenshot 19" width="220"></td>
+    <td><img src="screenshots/Screenshot_20261205-192225_SimpleLock.png" alt="SimpleLock screenshot 20" width="220"></td>
+  </tr>
+</table>
 
 ## Get it running
 
