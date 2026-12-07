@@ -10,15 +10,17 @@ final class GlassOptions {
     static final String CHANNEL_SHAPE="glass.channelShape", HANDLE_SHAPE="glass.handleShape";
     static final String SLIDER_TEXT="glass.sliderText";
     static final String CLOCK_PATTERN="glass.clockPattern", DATE_PATTERN="glass.datePattern";
+    static final String CLOCK_FONT_FILE="glass.clockFontFile";
     static final String CLOCK_FONT="glass.clockFont";
     static final String CLOCK_STYLE="glass.clockStyle";
     static final String SLIDER_SHIMMER="glass.sliderShimmer";
     static final String BATTERY_VISIBILITY="glass.batteryVisibility";
+    static final String WEATHER_VISIBLE="glass.weatherVisible";
     static final String STATUS_VISIBLE="glass.statusVisible";
     static final String[] SHAPES={"Round","Rectangle"};
     static final String[] IMAGE_FITS={"Crop","Fit","Stretch"};
-    static final String[] FONTS={"Light sans serif","Sans serif","Serif","Monospace"};
-    static final String[] FAMILIES={"sans-serif-light","sans-serif","serif","monospace"};
+    static final String[] FONTS={"Light sans serif","Sans serif","Serif","Monospace","Condensed","Black sans serif"};
+    static final String[] FAMILIES={"sans-serif-light","sans-serif","serif","monospace","sans-serif-condensed","sans-serif-black"};
     static final String[] CLOCK_STYLES={"Digital","Flip"};
     static final String[] VISIBILITIES={"Always","When plugged in","Hidden"};
 

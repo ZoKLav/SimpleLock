@@ -2,6 +2,19 @@
 
 **SimpleLock by ZoeyKL**
 
+## 1.11 — Longer passcodes and Glass weather
+
+- Increased the passcode limit to 32 characters. Numeric PINs retain the number pad, and passcodes with letters or symbols use a built-in keyboard.
+- Added an optional centered weather display for Glass with glossy condition icons. Weather occupies the center when unplugged and sits above the large battery meter when plugged in.
+
+## 1.10 — Classic layout and clock typography
+
+- Added Flip to Classic’s clock styles, with animated digits, custom fonts, and independent card colors.
+- Preserved the selected typeface in both Flip renderers. Added TTF and OTF clock import to Glass, with support for including the font in theme archives.
+- Centered Classic’s default clock and information layout. Added individually adjustable recessed panels for the date, weather, counts, and owner message, with controls for fill, rim color, rim width, and corner radius.
+- Added concise explanations to appearance, access, and contact settings.
+- Included Classic Flip and panel settings in theme export and import.
+
 ## 1.9 — Seven wallpaper presets
 
 - Added Blue Lightning, Green Forest, Yellow Summer, Black & Gold Luxury, Pink Pupper, Brown Truck, and Cyberpunk Cyangenta to the color presets for Classic and Glass.

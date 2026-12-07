@@ -217,7 +217,7 @@ abstract class SettingsPage extends Activity implements SharedPreferences.OnShar
     static String number(float n) { return n==(int)n?Integer.toString((int)n):String.format(Locale.ROOT,"%.1f",n); }
     void numeric(String title,String key,float standard,float min,float max,String unit) {
         float initial=p.getFloat(key,standard);
-        row(title,number(initial)+" "+unit,()->{
+        row(title,number(initial)+" "+unit+" · "+numericHelp(title),()->{
             LinearLayout v=new LinearLayout(this); v.setOrientation(LinearLayout.VERTICAL);
             v.setPadding(dp(20),dp(8),dp(20),dp(6));
             EditText value=field(); value.setSingleLine(true);
@@ -243,6 +243,28 @@ abstract class SettingsPage extends Activity implements SharedPreferences.OnShar
             });
         });
     }
+    private static String numericHelp(String title) {
+        String name=title.toLowerCase(Locale.ROOT);
+        if (name.equals("unlock threshold")) return "Distance along the track needed to unlock";
+        if (name.equals("start inset")) return "Space between the handle’s starting point and the track edge";
+        if (name.equals("channel position in footer")) return "Move the channel up or down inside the footer";
+        if (name.contains("position in header")) return "Move this text up or down within the header";
+        if (name.contains("vertical position")) return "Move up or down within the available space";
+        if (name.contains("horizontal position")) return "Move left or right within the available space";
+        if (name.contains("corner radius")) return "Higher values round the corners";
+        if (name.contains("rim width") || name.contains("outline width")) return "Set the border thickness";
+        if (name.contains("opacity")) return "Control how strongly the image shows through";
+        if (name.contains("dim")) return "Darken the wallpaper while plugged in";
+        if (name.endsWith("hand length")) return "Set how far the hand reaches from the dial center";
+        if (name.endsWith("hand width")) return "Set how thick the hand is";
+        if (name.equals("handle size")) return "Set the handle size relative to the slider channel";
+        if (name.endsWith("width")) return "Set how much horizontal space this occupies";
+        if (name.endsWith("height")) return "Set how much vertical space this occupies";
+        if (name.equals("icon size")) return "Scale the icon inside its box";
+        if (name.equals("clock size")) return "Scale the clock digits or flip cards";
+        return "Scale the text inside its box";
+    }
+
     void percentageSlider(String title,String key,float standard) {
         float initial=p.getFloat(key,standard);
         LinearLayout card=new LinearLayout(this);
@@ -251,6 +273,7 @@ abstract class SettingsPage extends Activity implements SharedPreferences.OnShar
         card.setBackground(rounded(surface,13));
         TextView caption=label(title+"  ·  "+number(initial)+"%",16,onSurface);
         card.addView(caption);
+        card.addView(label("Fade the glass surface while keeping its controls visible",13,surfaceMuted));
         SeekBar slider=new SeekBar(this);
         slider.setContentDescription(title);
         slider.setMax(100);
@@ -273,9 +296,19 @@ abstract class SettingsPage extends Activity implements SharedPreferences.OnShar
         body.addView(card,lp);
     }
 
+    private static String colourHelp(String title) {
+        String name=title.toLowerCase(Locale.ROOT);
+        if (name.equals("top color") || name.equals("bottom color")) return "Color at this end of the wallpaper gradient";
+        if (name.contains("outline") || name.contains("edge") || name.contains("rim")) return "Color of the border";
+        if (name.contains("wallpaper") || name.contains("behind pin")) return "Tint over the wallpaper while entering a PIN";
+        if (name.contains("pressed")) return "Color of a key while it is held down";
+        if (name.contains("text")) return "Color of the lettering";
+        return "Color applied to "+name.replaceFirst(" (color|tint|fill)$","");
+    }
+
     void colour(String title,String key,String standard) {
         String raw=p.getString(key,standard); int rgba=Design.color(raw);
-        row(title,"#"+Design.hex(rgba),()->{
+        row(title,"#"+Design.hex(rgba)+" · "+colourHelp(title),()->{
             LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL);
             box.setPadding(dp(22),dp(8),dp(22),dp(6));
             EditText entry=field(); entry.setSingleLine(true); entry.setText(Design.hex(rgba)); entry.setSelectAllOnFocus(true);

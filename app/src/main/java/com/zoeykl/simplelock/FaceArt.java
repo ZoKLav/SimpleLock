@@ -62,12 +62,39 @@ final class FaceArt {
             pen(s.edge,Paint.Style.STROKE,line); cv.drawRoundRect(inset,Math.max(0,rad-line/2),Math.max(0,rad-line/2),p);
         }
     }
+    Typeface font(Design.Look style) {
+        Typeface loaded=assets.fonts.get(style.fontKey());
+        return loaded==null?style.builtin():loaded;
+    }
+    void frame(Canvas canvas,RectF box,int fill,int rim,float radius,float width) {
+        if (box.isEmpty()) return;
+        float line=Math.min(width*d,Math.min(box.width(),box.height())/4);
+        float corner=Math.min(radius*d,box.height()/2);
+        pen(fill,Paint.Style.FILL,0);
+        p.setShader(new LinearGradient(0,box.top,0,box.bottom,
+            new int[]{shade(fill,0,.45f),fill,shade(fill,0,.23f),shade(fill,255,.09f)},
+            new float[]{0,.34f,.57f,1},Shader.TileMode.CLAMP));
+        canvas.drawRoundRect(box,corner,corner,p);
+        if (line>0) {
+            RectF edge=new RectF(box);
+            edge.inset(line/2,line/2);
+            pen(rim,Paint.Style.STROKE,line);
+            p.setShader(new LinearGradient(0,edge.top,0,edge.bottom,
+                new int[]{shade(rim,255,.35f),shade(rim,0,.42f),rim},null,Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(edge,Math.max(0,corner-line/2),Math.max(0,corner-line/2),p);
+        }
+    }
+    private static int shade(int color,int target,float amount) {
+        float keep=1-amount;
+        return Color.argb(Color.alpha(color),Math.round(Color.red(color)*keep+target*amount),
+            Math.round(Color.green(color)*keep+target*amount),Math.round(Color.blue(color)*keep+target*amount));
+    }
     void text(Canvas cv,Design.Part part,RectF box,String value) { text(cv,design.get(part),box,value); }
     void text(Canvas cv,Design.Look s,RectF box,String value) {
         if (!s.visible || value.isEmpty() || box.isEmpty()) return;
         Bitmap bg=assets.images.get(s.image); if (bg!=null) picture(cv,bg,box,"Crop");
-        pen(s.fill,Paint.Style.FILL,0); Typeface type=assets.fonts.get(s.fontKey());
-        p.setTypeface(type==null?s.builtin():type);
+        pen(s.fill,Paint.Style.FILL,0);
+        p.setTypeface(font(s));
         float preferred=TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,s.size,c.getResources().getDisplayMetrics());
         p.setTextSize(preferred);
         float stroke=s.line*d, pad=Math.max(d,stroke);

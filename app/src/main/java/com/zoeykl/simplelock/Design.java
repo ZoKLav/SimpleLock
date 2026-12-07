@@ -11,13 +11,13 @@ import java.util.Locale;
 final class Design {
     enum Kind { SURFACE, TYPE, ICON }
     enum Part {
-        CLOCK("Clock", Kind.TYPE, 50, 17, 86, 108, 76, "E9F4E7", "00000000", 0, 0),
+        CLOCK("Clock", Kind.TYPE, 50, 13, 86, 108, 76, "E9F4E7", "00000000", 0, 0),
         ANALOG("Analog clock", Kind.SURFACE, 50, 12, 46, 156, 0, "30101413", "FFDCEAE0", 1.5f, 0),
         DATE("Date", Kind.TYPE, 50, 29, 86, 44, 22, "B5C4BA", "00000000", 0, 0),
-        WEATHER_ICON("Weather icon", Kind.ICON, 8, 44, 11, 46, 33, "B8DC9D", "00000000", 0, 0),
-        WEATHER("Weather text", Kind.TYPE, 77, 44, 75, 54, 18, "DEE8E0", "00000000", 0, 0),
-        SMS("SMS count", Kind.TYPE, 50, 54, 86, 38, 16, "C5CFC7", "00000000", 0, 0),
-        NOTICES("Notification count", Kind.TYPE, 50, 60, 86, 38, 16, "C5CFC7", "00000000", 0, 0),
+        WEATHER_ICON("Weather icon", Kind.ICON, 50, 39, 15, 42, 33, "B8DC9D", "00000000", 0, 0),
+        WEATHER("Weather text", Kind.TYPE, 50, 48, 72, 42, 18, "DEE8E0", "00000000", 0, 0),
+        SMS("SMS count", Kind.TYPE, 50, 56, 64, 34, 16, "C5CFC7", "00000000", 0, 0),
+        NOTICES("Notification count", Kind.TYPE, 50, 63, 64, 34, 16, "C5CFC7", "00000000", 0, 0),
         OWNER("Owner message", Kind.TYPE, 50, 72, 86, 76, 17, "DBE8DA", "00000000", 0, 0),
         BATTERY("Glass battery", Kind.SURFACE, 50, 54, 72, 136, 0, "FFF0B253", "FFADCBD0", 1.4f, 0),
         TRACK("Slider track", Kind.SURFACE, 50, 83, 89, 62, 0, "FF28332E", "FF617367", 1.5f, 18),
@@ -43,6 +43,9 @@ final class Design {
             return this != TRACK && this != THUMB && this != PANEL && this != KEY
                 && this != KEY_LABEL && this != PIN_STATUS;
         }
+        boolean hasFrame() {
+            return this==DATE || this==WEATHER || this==SMS || this==NOTICES || this==OWNER;
+        }
         boolean keypad() { return ordinal() >= PANEL.ordinal(); }
     }
 
@@ -65,7 +68,7 @@ final class Design {
             radius=p.getFloat(key+"radius",inherited==null?a.radius:inherited.radius);
             fill=p.contains(key+"fill") ? color(p.getString(key+"fill",a.fill)) : inherited==null?color(a.fill):inherited.fill;
             edge=p.contains(key+"edge") ? color(p.getString(key+"edge",a.edge)) : inherited==null?color(a.edge):inherited.edge;
-            int standard=(a==Part.CLOCK || a==Part.DATE || a==Part.WEATHER || a==Part.SMS || a==Part.NOTICES)?0:1;
+            int standard=1;
             align=p.getInt(key+"align",inherited==null?standard:inherited.align);
             String family=a==Part.CLOCK?"sans-serif-light":"sans-serif";
             font=p.getString(key+"font",inherited==null?family:inherited.font);

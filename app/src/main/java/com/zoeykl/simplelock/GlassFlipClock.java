@@ -12,13 +12,13 @@ import android.graphics.Typeface;
 import java.util.ArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import com.zoeykl.simplelock.GlassOptions.Tone;
 
 final class GlassFlipClock {
     private static final Pattern GLYPHS=Pattern.compile("\\p{Nd}|\\P{Nd}+");
     private static final int FLIP_MILLIS=420;
 
-    private final GlassOptions options;
+    private final int[] cardColors;
+    private final int rim,ink;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
     private final RectF tile=new RectF();
     private final Path outline=new Path();
@@ -29,9 +29,10 @@ final class GlassFlipClock {
     private Shader surface;
     private float surfaceHeight;
 
-    GlassFlipClock(GlassOptions options,Typeface clockFont) {
-        this.options=options;
-        paint.setTypeface(Typeface.create(clockFont,Typeface.BOLD));
+    GlassFlipClock(int[] cardColors,int rim,int ink) {
+        this.cardColors=cardColors;
+        this.rim=rim;
+        this.ink=ink;
     }
 
     void reset() {
@@ -39,8 +40,9 @@ final class GlassFlipClock {
         previous=null;
     }
 
-    boolean draw(Canvas canvas,String time,float x,float y,float height,float maxWidth,long now) {
+    boolean draw(Canvas canvas,String time,float x,float y,float height,float maxWidth,Typeface font,int alignment,long now) {
         if (time.isEmpty() || height<2 || maxWidth<2) return false;
+        paint.setTypeface(font);
         if (!time.equals(value)) {
             previous=value==null?null:glyphs;
             Matcher matcher=GLYPHS.matcher(time);
@@ -54,9 +56,7 @@ final class GlassFlipClock {
         float fraction=previous==null?1:(now-started)/(float)FLIP_MILLIS;
         if (height!=surfaceHeight) {
             surfaceHeight=height;
-            surface=new LinearGradient(0,-height/2,0,height/2,options.ramp(Tone.FLIP_CARD,
-                0xFF526674,0xFF2B3E4C,0xFF243746,0xFF12222F,0xFF344652),
-                new float[]{0,.14f,.49f,.51f,1},Shader.TileMode.CLAMP);
+            surface=new LinearGradient(0,-height/2,0,height/2,cardColors,new float[]{0,.14f,.49f,.51f,1},Shader.TileMode.CLAMP);
         }
 
         float cardWidth=height*.72f,gap=height*.055f;
@@ -65,8 +65,9 @@ final class GlassFlipClock {
         for (String glyph:glyphs) width+=digit(glyph)?cardWidth:paint.measureText(glyph);
         if (width<=0) return false;
         int saved=canvas.save();
-        canvas.translate(x,y);
         float scale=Math.min(1,maxWidth/width);
+        float offset=(maxWidth-width*scale)/2;
+        canvas.translate(x+(alignment-1)*offset,y);
         canvas.scale(scale,scale);
         float left=-width/2;
         for (int i=0;i<glyphs.length;i++) {
@@ -112,7 +113,7 @@ final class GlassFlipClock {
         tint(0xDD090E14);
         canvas.drawRect(tile.left,-line*.5f,tile.right,line*.5f,paint);
         canvas.restoreToCount(saved);
-        tint(options.color(Tone.FLIP_EDGE));
+        tint(rim);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(line);
         canvas.drawRoundRect(tile,corner,corner,paint);
@@ -139,7 +140,7 @@ final class GlassFlipClock {
     }
 
     private void text(Canvas canvas,String glyph,float center) {
-        tint(options.color(Tone.CLOCK));
+        tint(ink);
         paint.getTextBounds(glyph,0,glyph.length(),glyphBounds);
         canvas.drawText(glyph,center-glyphBounds.exactCenterX(),-glyphBounds.exactCenterY(),paint);
     }

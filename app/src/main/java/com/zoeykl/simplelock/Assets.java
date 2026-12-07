@@ -12,6 +12,7 @@ import java.util.Map;
 
 final class Assets {
     Bitmap wallpaper,frostedWallpaper,channelImage;
+    Typeface glassClockFont;
     final Map<String,Bitmap> images=new HashMap<>();
     final Map<String,Typeface> fonts=new HashMap<>();
 
@@ -22,6 +23,8 @@ final class Assets {
             assets.wallpaper=BitmapFactory.decodeResource(c.getResources(),design.presetWallpaper);
         if (design.glass) {
             assets.channelImage=bitmap(dir,Store.of(c).getString(GlassOptions.CHANNEL_IMAGE,""));
+            String font=Store.of(c).getString(GlassOptions.CLOCK_FONT_FILE,"");
+            if (!font.isEmpty()) assets.glassClockFont=loadFont(new File(dir,font),null);
             GlassWallpaper.prepare(assets);
             return assets;
         }
@@ -35,11 +38,23 @@ final class Assets {
         if (!fonts.containsKey(look.fontKey())) {
             Typeface f=look.builtin();
             if (!look.fontFile.isEmpty()) {
-                try { f=Typeface.createFromFile(new File(dir,look.fontFile)); } catch (RuntimeException ignored) { }
+                f=loadFont(new File(dir,look.fontFile),f);
             }
             fonts.put(look.fontKey(),f);
         }
     }
+    private static Typeface loadFont(File file,Typeface fallback) {
+        try { return validateFont(file); } catch (IOException ignored) { return fallback; }
+    }
+
+    static Typeface validateFont(File file) throws IOException {
+        try {
+            Typeface font=new Typeface.Builder(file).build();
+            if (font!=null) return font;
+        } catch (RuntimeException e) { throw new IOException("Invalid font",e); }
+        throw new IOException("Invalid font");
+    }
+
     private static Bitmap bitmap(File dir,String name) {
         return name.isEmpty() ? null : BitmapFactory.decodeFile(new File(dir,name).getPath());
     }
@@ -59,7 +74,7 @@ final class Assets {
                         out.write(buffer,0,n);
                     }
                 }
-                if (new Typeface.Builder(file).build()==null) throw new IOException("Choose a TTF or OTF font.");
+                validateFont(file);
             } else {
                 int max=wallpaper?1920:640;
                 ImageDecoder.Source source=ImageDecoder.createSource(c.getContentResolver(),uri);

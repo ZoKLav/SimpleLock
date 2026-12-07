@@ -38,9 +38,9 @@ public final class HomeActivity extends SettingsPage {
             armed?"The lock appears when the screen wakes.":"Use the slide lock on the main display.",
             ()->{ if (armed) pauseLock(); else if (Settings.canDrawOverlays(this) || root) enable(); else overlay(true); },true);
         if (armed) {
-            row("Lock now","",()->WatchService.start(this,WatchService.LOCK));
+            row("Lock now","Show SimpleLock immediately",()->WatchService.start(this,WatchService.LOCK));
             if (adminActive() && !getSystemService(KeyguardManager.class).isDeviceSecure()) {
-                row("Lock and turn off screen","",()->{
+                row("Lock and turn off screen","Turn off the display and prepare SimpleLock for wake",()->{
                     try { getSystemService(DevicePolicyManager.class).lockNow(); }
                     catch (SecurityException e) { toast("Device administrator access is unavailable"); }
                 });
@@ -52,18 +52,18 @@ public final class HomeActivity extends SettingsPage {
         row("Lock wallpaper",p.getString("wallpaper","").isEmpty()?"Choose a custom image":"Change wallpaper",
             ()->startActivity(new Intent(this,StyleActivity.class).putExtra("page","background")));
         if (!glass) row("Owner message",p.getString("owner.message","").isEmpty()?"Add a message to the lock screen":"Edit the lock screen message",this::editOwner);
-        section("PIN");
-        if (!Pin.set(this)) row("Set PIN","Ask for a PIN after sliding.",this::newPin);
+        section("Passcode");
+        if (!Pin.set(this)) row("Set passcode","Ask for a PIN or passcode after sliding.",this::newPin);
         else {
-            row("Change PIN","",()->verifyThen(this::newPin));
-            row("Remove PIN","Return to slide-only unlocking.",()->verifyThen(()->{ Pin.remove(this); render(); }));
+            row("Change passcode","Enter your current passcode before choosing a new one",()->verifyThen(this::newPin));
+            row("Remove passcode","Return to slide-only unlocking.",()->verifyThen(()->{ Pin.remove(this); render(); }));
         }
         section("Emergency contacts");
         row("ICE contacts","Manage approved numbers for the lock screen",
             ()->startActivity(new Intent(this,IceActivity.class)));
-        if (!glass) weatherSettings();
+        weatherSettings(glass);
         section("Access");
-        row("Display over other apps",Settings.canDrawOverlays(this)?"Allowed":"Open Android settings",()->overlay(false));
+        row("Display over other apps",Settings.canDrawOverlays(this)?"Allowed · show the lock over other apps":"Allow SimpleLock to appear over other apps",()->overlay(false));
         if (!glass) counterSettings();
         row("Watcher notification","Silent status notification · managed by Android",this::watcherNotificationSettings);
         section("Root");
@@ -80,11 +80,13 @@ public final class HomeActivity extends SettingsPage {
         row("Device administrator",adminActive()?"Enabled · tap to remove":"Adds the turn-off-screen action",this::toggleAdmin);
         section("About"); note("Developed by ZoeyKL");
     }
-    private void weatherSettings() {
+    private void weatherSettings(boolean glass) {
         section("Weather");
-        row("Weather location",p.getString("place","Choose a city or coordinates"),this::placeDialog);
+        if (glass) togglePref("Show weather in Glass",GlassOptions.WEATHER_VISIBLE,false,
+            "Show a centered weather icon and conditions on the Glass lock screen");
+        row("Weather location",p.getString("place","Choose a city or coordinates")+" · Set the location used for weather",this::placeDialog);
         String[] units={"Celsius","Fahrenheit"}; boolean f=p.getBoolean("fahrenheit",false);
-        row("Temperature unit",units[f?1:0],()->choice("Temperature unit",units,f?1:0,
+        row("Temperature unit",units[f?1:0]+" · Choose how temperatures are displayed",()->choice("Temperature unit",units,f?1:0,
             i->p.edit().putBoolean("fahrenheit",i==1).apply()));
         note("Weather data by Open-Meteo · CC BY 4.0");
     }
@@ -177,8 +179,9 @@ public final class HomeActivity extends SettingsPage {
     }
     private EditText secret(String hint) {
         EditText f=field(); f.setSingleLine(true); f.setHint(hint);
-        f.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        f.setFilters(new InputFilter[]{new InputFilter.LengthFilter(12)});
+        f.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        f.setImeOptions(f.getImeOptions()|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        f.setFilters(new InputFilter[]{new InputFilter.LengthFilter(Pin.MAX_LENGTH)});
         f.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
         f.setSaveEnabled(false); return f;
     }
@@ -194,13 +197,13 @@ public final class HomeActivity extends SettingsPage {
     }
     private void newPin() {
         if (pinWork) return;
-        LinearLayout box=fields(); EditText first=secret("New PIN · 4 to 12 digits"),again=secret("Confirm PIN");
+        LinearLayout box=fields(); EditText first=secret("New passcode · 4 to 32 characters"),again=secret("Confirm passcode");
         box.addView(first); box.addView(again);
-        AlertDialog d=secureDialog("Set PIN",box,"Save");
+        AlertDialog d=secureDialog("Set passcode",box,"Save");
         d.getButton(-1).setOnClickListener(v->{
             String value=first.getText().toString();
-            if (!Pin.valid(value)) { first.setError("Enter 4 to 12 digits"); return; }
-            if (!value.contentEquals(again.getText())) { again.setError("PINs differ"); return; }
+            if (!Pin.valid(value)) { first.setError("Use 4–32 characters from the Latin keyboard"); return; }
+            if (!value.contentEquals(again.getText())) { again.setError("Passcodes differ"); return; }
             if (pinWork || !usable()) return;
             char[] digits=value.toCharArray(); first.setText(""); again.setText(""); d.dismiss();
             pinWork=true; int generation=Store.generation();
@@ -211,7 +214,7 @@ public final class HomeActivity extends SettingsPage {
                 Jobs.main.post(()->{
                     pinWork=false; if (!usable() || generation!=Store.generation()) return;
                     boolean ok=credential!=null && Pin.save(this,credential);
-                    toast(ok?"PIN saved":"Could not save PIN"); render();
+                    toast(ok?"Passcode saved":"Could not save passcode"); render();
                 });
             });
         });
@@ -219,7 +222,7 @@ public final class HomeActivity extends SettingsPage {
     private void verifyThen(Runnable action) {
         if (pinWork) return;
         if (Pin.remaining(this)>0) { toast("Try again in "+Pin.remaining(this)+"s"); return; }
-        LinearLayout box=fields(); EditText current=secret("Current PIN"); box.addView(current);
+        LinearLayout box=fields(); EditText current=secret("Current passcode"); box.addView(current);
         AlertDialog d=secureDialog("Current PIN",box,"Continue");
         d.getButton(-1).setOnClickListener(v->{
             if (pinWork || !usable()) return;
@@ -229,7 +232,7 @@ public final class HomeActivity extends SettingsPage {
                 boolean ok=Pin.matches(this,value);
                 Jobs.main.post(()->{
                     pinWork=false; if (!usable() || generation!=Store.generation()) return;
-                    Pin.attempt(this,ok); if (ok) action.run(); else toast("Incorrect PIN");
+                    Pin.attempt(this,ok); if (ok) action.run(); else toast("Incorrect passcode");
                 });
             });
         });

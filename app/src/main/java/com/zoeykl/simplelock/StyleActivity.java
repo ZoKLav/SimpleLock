@@ -45,7 +45,7 @@ public final class StyleActivity extends SettingsPage {
             row("Preview lock face",glass?"Sample charging state":"Sample weather and counts",()->preview(false),true);
             section("Style");
             String[] styles={"Classic","Glass"};
-            row("Lock screen style",styles[glass?1:0],()->choice("Lock screen style",styles,glass?1:0,
+            row("Lock screen style",styles[glass?1:0]+" · Choose the overall lock-screen layout",()->choice("Lock screen style",styles,glass?1:0,
                 mode->p.edit().putBoolean(GlassStyle.ENABLED,mode==1).apply()));
             if (glass) {
                 section("Glass");
@@ -64,10 +64,12 @@ public final class StyleActivity extends SettingsPage {
             section("Canvas"); row("Background","Color, image and PIN screen tint",()->open("background"));
             section("Clock and information");
             boolean analog=p.getBoolean("clock.analog",false);
-            String[] modes={"Digital","Analog"};
-            row("Clock type",modes[analog?1:0],()->choice("Clock type",modes,analog?1:0,
-                mode->p.edit().putBoolean("clock.analog",mode==1).apply()));
-            row(analog?"Analog clock":"Digital clock","Size, position and colors",()->open(analog?ANALOG.name():CLOCK.name()));
+            boolean flip=p.getBoolean("clock.flip",false);
+            String[] modes={"Digital","Analog","Flip"};
+            int selected=flip?2:analog?1:0;
+            row("Clock type",modes[selected]+" · Choose digits, hands, or animated cards",()->choice("Clock type",modes,selected,
+                mode->p.edit().putBoolean("clock.analog",mode==1).putBoolean("clock.flip",mode==2).apply()));
+            row(modes[selected]+" clock","Size, position and colors",()->open(selected==1?ANALOG.name():CLOCK.name()));
             parts(DATE,WEATHER_ICON,WEATHER,SMS,NOTICES,OWNER);
             section("Slide to unlock"); parts(TRACK,THUMB,HANDLE_ICON,SLIDE_LABEL,TARGET);
             section("PIN pad"); parts(PANEL,PIN_STATUS,KEY,KEY_LABEL);
@@ -84,7 +86,7 @@ public final class StyleActivity extends SettingsPage {
             assetRow("Custom wallpaper","wallpaper",false);
             if (!p.getString("wallpaper","").isEmpty()) note("The custom image takes priority over the preset wallpaper.");
             String[] fits={"Crop","Fit","Stretch"}; String current=p.getString("fit","Crop");
-            row("Image scaling",current,()->choice("Image scaling",fits,Arrays.asList(fits).indexOf(current),
+            row("Image scaling",current+" · Crop, fit, or stretch the wallpaper to the display",()->choice("Image scaling",fits,Arrays.asList(fits).indexOf(current),
                 n->p.edit().putString("fit",fits[n]).apply()));
             if (!glass) colour("Tint behind PIN pad","veil","A8000000");
             return;
@@ -96,10 +98,22 @@ public final class StyleActivity extends SettingsPage {
         if (a==KEY || a==KEY_LABEL) {
             String[] labels=new String[Design.KEY_NAMES.length+1]; labels[0]="All keys";
             System.arraycopy(Design.KEY_NAMES,0,labels,1,Design.KEY_NAMES.length);
-            row("Apply style to",labels[keyIndex+1],()->choice("Apply style to",labels,keyIndex+1,i->keyIndex=i-1));
+            row("Apply style to",labels[keyIndex+1]+" · Edit all keys or an individual key",()->choice("Apply style to",labels,keyIndex+1,i->keyIndex=i-1));
         }
         if (a==ANALOG) { analogControls(s); return; }
-        if (a.optional()) togglePref("Visible",key(a,"visible"),true,"");
+        if (a.optional()) togglePref("Visible",key(a,"visible"),true,"Show this element on the lock screen");
+        boolean flip=a==CLOCK && p.getBoolean("clock.flip",false);
+        if (a.hasFrame()) {
+            section("Recessed panel");
+            togglePref("Recessed panel",key(a,"frame"),true,"Put a shaded panel and rim behind this text");
+            if (p.getBoolean(key(a,"frame"),true)) {
+                Design.Look track=new Design.Look(p,TRACK);
+                colour("Panel fill",key(a,"frameFill"),Design.hex(GlassOptions.opacity(track.fill,215)));
+                colour("Panel rim color",key(a,"frameEdge"),Design.hex(track.edge));
+                numeric("Panel rim width",key(a,"frameLine"),1.5f,0,12,"dp");
+                numeric("Panel corner radius",key(a,"frameRadius"),12,0,100,"dp");
+            }
+        }
         if (a==WEATHER_ICON) note("Built-in icons use the selected fill and outline. Custom artwork keeps its original colors.");
         if (a==CLOCK) pattern("Time format","clock.pattern","","System 12/24-hour setting");
         if (a==DATE) pattern("Date format","date.pattern","EEEE, MMMM d","EEEE, MMMM d");
@@ -118,30 +132,33 @@ public final class StyleActivity extends SettingsPage {
             5,a.kind==Design.Kind.TYPE?200:120,a.kind==Design.Kind.TYPE?"sp":"dp");
         section("Paint and artwork");
         colour(a.kind==Design.Kind.TYPE?"Text fill":"Fill color",key(a,"fill"),Design.hex(s.fill));
-        colour("Outline color",key(a,"edge"),Design.hex(s.edge));
-        numeric("Outline width",key(a,"line"),s.line,0,12,"dp");
+        if (flip) {
+            Design.Look track=new Design.Look(p,TRACK);
+            colour("Flip card tint","CLOCK.cardFill",Design.hex(track.fill));
+            colour("Flip card edge","CLOCK.cardEdge",Design.hex(track.edge));
+        } else {
+            colour("Outline color",key(a,"edge"),Design.hex(s.edge));
+            numeric("Outline width",key(a,"line"),s.line,0,12,"dp");
+        }
         if (a.kind==Design.Kind.SURFACE) numeric("Corner radius",key(a,"radius"),s.radius,0,100,"dp");
-        assetRow(a.kind==Design.Kind.ICON?"Custom icon":"Background image",key(a,"image"),false);
+        if (!flip) assetRow(a.kind==Design.Kind.ICON?"Custom icon":"Background image",key(a,"image"),false);
         if (a.kind==Design.Kind.TYPE) {
             section("Typography");
             String[] aligns={"Left","Center","Right"};
-            row("Alignment",aligns[s.align],()->choice("Text alignment",aligns,s.align,i->p.edit().putInt(key(a,"align"),i).apply()));
+            row("Alignment",aligns[s.align]+" · Place the content within its box",()->choice("Text alignment",aligns,s.align,i->p.edit().putInt(key(a,"align"),i).apply()));
             String[] names={"Roboto","Roboto Light","Roboto Medium","Condensed","Serif","Monospace","Casual","Cursive"};
             String[] families={"sans-serif","sans-serif-light","sans-serif-medium","sans-serif-condensed","serif","monospace","casual","cursive"};
-            int selected=Math.max(0,Arrays.asList(families).indexOf(s.font));
-            row("Font family",s.fontFile.isEmpty()?names[selected]:"Imported font",()->choice("Font family",names,selected,i->{
-                clearAsset(key(a,"fontFile")); p.edit().putString(key(a,"font"),families[i]).apply();
-            }));
+            fontChoice("Font family",key(a,"font"),key(a,"fontFile"),names,families,s.font);
             assetRow("Import font",key(a,"fontFile"),true);
         }
         if (a==TRACK) {
             section("Gesture");
             numeric("Unlock threshold","threshold",66.6667f,50,100,"%");
-            togglePref("Drag right to left","reverse",false,"");
-            togglePref("Haptic feedback","haptic",true,"");
+            togglePref("Drag right to left","reverse",false,"Start the handle on the right and unlock by dragging left");
+            togglePref("Haptic feedback","haptic",true,"Vibrate when grabbing the handle and unlocking");
         }
         section("Defaults");
-        row("Restore this element","",()->dialog().setTitle("Restore "+a.title.toLowerCase(java.util.Locale.getDefault())+"?")
+        row("Restore this element","Reset this element’s appearance to its defaults",()->dialog().setTitle("Restore "+a.title.toLowerCase(java.util.Locale.getDefault())+"?")
             .setNegativeButton("Cancel",null).setPositiveButton("Restore",(dialog,which)->{ if (usable()) restore(a); }).show());
     }
     private void themeActions() {
@@ -171,7 +188,9 @@ public final class StyleActivity extends SettingsPage {
                 tones(Tone.CLOCK,Tone.DATE);
                 if (GlassOptions.CLOCK_STYLES[1].equals(p.getString(GlassOptions.CLOCK_STYLE,GlassOptions.CLOCK_STYLES[0])))
                     tones(Tone.FLIP_CARD,Tone.FLIP_EDGE);
-                list("Clock font",GlassOptions.CLOCK_FONT,GlassOptions.FONTS,GlassOptions.FAMILIES);
+                fontChoice("Clock font",GlassOptions.CLOCK_FONT,GlassOptions.CLOCK_FONT_FILE,
+                    GlassOptions.FONTS,GlassOptions.FAMILIES,GlassOptions.FAMILIES[0]);
+                assetRow("Import clock font",GlassOptions.CLOCK_FONT_FILE,true);
                 pattern("Time format",GlassOptions.CLOCK_PATTERN,"","System 12/24-hour setting");
                 pattern("Date format",GlassOptions.DATE_PATTERN,"EEEE, MMMM d","EEEE, MMMM d");
                 break;
@@ -219,7 +238,7 @@ public final class StyleActivity extends SettingsPage {
                 break;
             default: open(""); return;
         }
-        row("Restore this section","",()->dialog().setTitle("Restore this section’s defaults?")
+        row("Restore this section","Reset the controls on this page to their defaults",()->dialog().setTitle("Restore this section’s defaults?")
             .setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->{
                 if (usable()) restoreGlassSection();
             }).show());
@@ -229,6 +248,7 @@ public final class StyleActivity extends SettingsPage {
         String[] keys;
         switch (page) {
             case "glass.header":
+                Assets.use(this,GlassOptions.CLOCK_FONT_FILE,null);
                 keys=keys(new Metric[]{HEADER_HEIGHT,HEADER_TRANSPARENCY,STATUS_HEIGHT,CLOCK_SIZE,DATE_SIZE,CLOCK_Y,DATE_Y},
                     new Tone[]{Tone.HEADER,Tone.HEADER_RIM,Tone.STATUS_SURFACE,Tone.STATUS_TEXT,Tone.CLOCK,Tone.DATE,
                         Tone.FLIP_CARD,Tone.FLIP_EDGE},
@@ -275,16 +295,34 @@ public final class StyleActivity extends SettingsPage {
 
     private void transparency(Metric item) {
         percentageSlider(item.title,item.key,item.initial);
-        note("100% hides the glass surface. Its controls stay visible.");
+    }
+
+    private void fontChoice(String title,String familyKey,String assetKey,String[] labels,String[] values,String fallback) {
+        int selected=Math.max(0,Arrays.asList(values).indexOf(p.getString(familyKey,fallback)));
+        String current=p.getString(assetKey,"").isEmpty()?labels[selected]:"Imported font";
+        row(title,current+" · Choose the typeface used to draw the text",()->choice(title,labels,selected,i->{
+            clearAsset(assetKey);
+            p.edit().putString(familyKey,values[i]).apply();
+        }));
     }
 
     private void list(String title,String key,String[] labels,String[] values) {
         int current=Math.max(0,Arrays.asList(values).indexOf(p.getString(key,values[0])));
-        row(title,labels[current],()->choice(title,labels,current,index->p.edit().putString(key,values[index]).apply()));
+        String help;
+        switch (key) {
+            case Themes.WALLPAPER_PRESET: help="Choose the bundled artwork shown when no custom wallpaper is set"; break;
+            case GlassOptions.CLOCK_STYLE: help="Choose plain digits or animated split cards"; break;
+            case GlassOptions.CHANNEL_SHAPE: help="Change the outline of the slider channel"; break;
+            case GlassOptions.HANDLE_SHAPE: help="Change the outline of the moving handle"; break;
+            case GlassOptions.CHANNEL_FIT: help="Crop, fit, or stretch the channel image"; break;
+            case GlassOptions.BATTERY_VISIBILITY: help="Control when battery information is shown"; break;
+            default: throw new IllegalArgumentException(key);
+        }
+        row(title,labels[current]+" · "+help,()->choice(title,labels,current,index->p.edit().putString(key,values[index]).apply()));
     }
 
     private void analogControls(Design.Look s) {
-        togglePref("Visible","ANALOG.visible",true,"");
+        togglePref("Visible","ANALOG.visible",true,"Show the analog clock on the lock screen");
         section("Position and size");
         numeric("Horizontal position","ANALOG.x",s.x,0,100,"%");
         numeric("Vertical position","ANALOG.y",s.y,0,100,"%");
@@ -294,9 +332,9 @@ public final class StyleActivity extends SettingsPage {
         colour("Dial fill","ANALOG.fill",Design.hex(s.fill));
         colour("Rim color","ANALOG.edge",Design.hex(s.edge));
         numeric("Rim width","ANALOG.line",s.line,0,12,"dp");
-        togglePref("Tick marks","ANALOG.ticks",true,"");
-        togglePref("Numerals","ANALOG.numbers",true,"");
-        togglePref("Seconds hand","ANALOG.seconds",true,"");
+        togglePref("Tick marks","ANALOG.ticks",true,"Draw marks around the dial");
+        togglePref("Numerals","ANALOG.numbers",true,"Show numbers around the dial");
+        togglePref("Seconds hand","ANALOG.seconds",true,"Show the hand that counts seconds");
         Design design=new Design(this);
         for (int i=0;i<AnalogClock.COLOR_KEYS.length;i++) colour(AnalogClock.COLOR_LABELS[i]+" color",
             ANALOG.key(AnalogClock.COLOR_KEYS[i]),AnalogClock.defaultColor(design,i));
@@ -306,7 +344,7 @@ public final class StyleActivity extends SettingsPage {
             numeric(names[i]+" hand width",ANALOG.key(AnalogClock.WIDTH_KEYS[i]),AnalogClock.WIDTHS[i],.5f,12,"dp");
             numeric(names[i]+" hand length",ANALOG.key(AnalogClock.LENGTH_KEYS[i]),AnalogClock.LENGTHS[i],15,96,"%");
         }
-        row("Restore analog clock defaults","",()->dialog().setTitle("Restore analog clock defaults?")
+        row("Restore analog clock defaults","Reset the dial and hands to their defaults",()->dialog().setTitle("Restore analog clock defaults?")
             .setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->{ if (usable()) restore(ANALOG); }).show());
     }
     private String key(Design.Part a,String field) { return Design.keyPrefix(keyIndex)+a.key(field); }
@@ -333,14 +371,14 @@ public final class StyleActivity extends SettingsPage {
         return "Position is relative to the usable screen area.";
     }
     private void previewRow(boolean pin) {
-        row(pin?"Preview PIN pad":"Preview lock face","",()->preview(pin),true);
+        row(pin?"Preview PIN pad":"Preview lock face",pin?"Try the keypad with these settings":"Try your appearance and slide gesture",()->preview(pin),true);
     }
     private void parts(Design.Part... which) {
-        for (Design.Part a:which) row(a.title,"",()->open(a.name()));
+        for (Design.Part a:which) row(a.title,"Edit this element’s appearance and placement",()->open(a.name()));
     }
     private void pattern(String title,String key,String standard,String hint) {
         String value=p.getString(key,standard);
-        row(title,value.isEmpty()?hint:value,()->ask(title,"Examples: HH:mm, h:mm a, EEEE, MMM d",value,
+        row(title,(value.isEmpty()?hint:value)+" · Set how this value is formatted",()->ask(title,"Examples: HH:mm, h:mm a, EEEE, MMM d",value,
             InputType.TYPE_CLASS_TEXT,text->{
                 if (key.startsWith("glass.") && text.length()>120) return "Enter up to 120 characters";
                 if (!text.isEmpty()) try { DateTimeFormatter.ofPattern(text).format(ZonedDateTime.now()); }
@@ -351,7 +389,7 @@ public final class StyleActivity extends SettingsPage {
     }
     private void caption(String title,String key,String standard,boolean count) {
         String value=p.getString(key,standard);
-        row(title,value,()->ask(title,count?"{count} inserts the number":standard,value,InputType.TYPE_CLASS_TEXT,text->{
+        row(title,value+" · "+(count?"Use {count} to show the live count":"Change the wording shown on the lock screen"),()->ask(title,count?"{count} inserts the number":standard,value,InputType.TYPE_CLASS_TEXT,text->{
             if (text.isEmpty() || text.length()>90) return "Enter 1 to 90 characters";
             if (count && !text.contains("{count}")) return "Include {count} in the caption";
             p.edit().putString(key,text).apply(); return null;

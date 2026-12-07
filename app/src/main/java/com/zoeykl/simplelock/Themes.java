@@ -3,7 +3,6 @@ package com.zoeykl.simplelock;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.BitmapFactory;
-import android.graphics.Typeface;
 import android.net.Uri;
 import org.json.JSONObject;
 import java.io.*;
@@ -16,9 +15,9 @@ import com.zoeykl.simplelock.GlassOptions.Tone;
 
 final class Themes {
     private static final int MAX_FILE=16*1024*1024, MAX_TOTAL=64*1024*1024;
-    private static final Set<String> COLORS=new HashSet<>(Arrays.asList("top","bottom","veil","fill","edge","marks","numerals","hour","minute","second","center"));
+    private static final Set<String> COLORS=new HashSet<>(Arrays.asList("top","bottom","veil","fill","edge","marks","numerals","hour","minute","second","center","frameFill","frameEdge","cardFill","cardEdge"));
     private static final Set<String> FIELDS=new HashSet<>(Arrays.asList(
-        "x","y","w","h","size","line","radius","fill","edge","align","font","visible","image","fontFile"));
+        "x","y","w","h","size","line","radius","fill","edge","align","font","visible","image","fontFile","frame","frameFill","frameEdge","frameRadius","frameLine","cardFill","cardEdge"));
     private static final java.util.regex.Pattern PART=java.util.regex.Pattern.compile("(?:pad(?:[0-9]|1[01])\\.)?([A-Z_]+)\\.([a-zA-Z]+)");
     static final String WALLPAPER_PRESET="wallpaper.preset";
 
@@ -131,14 +130,15 @@ final class Themes {
 
     static String field(String key) {
         switch (key) {
+            case GlassOptions.CLOCK_FONT_FILE: return "fontFile";
             case "top": case "bottom": case "veil": case "wallpaper": case "fit": case "clock.analog":
-            case WALLPAPER_PRESET:
+            case WALLPAPER_PRESET: case "clock.flip":
             case GlassStyle.ENABLED: case GlassStyle.BATTERY_MODE:
             case GlassOptions.CHANNEL_IMAGE: case GlassOptions.CHANNEL_FIT:
             case GlassOptions.CHANNEL_SHAPE: case GlassOptions.HANDLE_SHAPE:
             case GlassOptions.BATTERY_VISIBILITY: case GlassOptions.CLOCK_FONT:
             case GlassOptions.CLOCK_PATTERN: case GlassOptions.DATE_PATTERN: case GlassOptions.SLIDER_TEXT:
-            case GlassOptions.STATUS_VISIBLE: case GlassOptions.SLIDER_SHIMMER: case GlassOptions.CLOCK_STYLE:
+            case GlassOptions.WEATHER_VISIBLE: case GlassOptions.STATUS_VISIBLE: case GlassOptions.SLIDER_SHIMMER: case GlassOptions.CLOCK_STYLE:
                 return key;
             default:
                 break;
@@ -155,6 +155,8 @@ final class Themes {
         try {
             Design.Part part=Design.Part.valueOf(m.group(1));
             if (key.startsWith("pad") && part!=Design.Part.KEY && part!=Design.Part.KEY_LABEL) return null;
+            if (m.group(2).startsWith("frame") && !part.hasFrame()) return null;
+            if (m.group(2).startsWith("card") && part!=Design.Part.CLOCK) return null;
             return m.group(2);
         } catch (IllegalArgumentException ex) { return null; }
     }
@@ -169,8 +171,8 @@ final class Themes {
     static Object value(String field,Object value) throws IOException {
         if ((COLORS.contains(field) || field.startsWith("glass.") && GlassOptions.isTone(field))
             && value instanceof String && ((String)value).matches("(?i)[a-f0-9]{6}([a-f0-9]{2})?")) return value;
-        if (Arrays.asList("visible","clock.analog","ticks","numbers","seconds",GlassStyle.ENABLED,
-            GlassOptions.STATUS_VISIBLE,GlassOptions.SLIDER_SHIMMER).contains(field) && value instanceof Boolean) return value;
+        if (Arrays.asList("visible","frame","clock.analog","clock.flip","ticks","numbers","seconds",GlassStyle.ENABLED,
+            GlassOptions.WEATHER_VISIBLE,GlassOptions.STATUS_VISIBLE,GlassOptions.SLIDER_SHIMMER).contains(field) && value instanceof Boolean) return value;
         if (WALLPAPER_PRESET.equals(field) && Arrays.asList(WALLPAPER_IDS).contains(value)) return value;
         if (field.equals(GlassStyle.BATTERY_MODE) && Arrays.asList(GlassStyle.ALWAYS,GlassStyle.PLUGGED,GlassStyle.HIDDEN).contains(value)) return value;
         if ((field.equals("fit") || field.equals(GlassOptions.CHANNEL_FIT)) && Arrays.asList(GlassOptions.IMAGE_FITS).contains(value)) return value;
@@ -202,13 +204,13 @@ final class Themes {
             }
             switch (field) {
                 case "align": if (number>=0 && number<=2 && number==(int)number) return (int)number; break;
-                case "x": case "y": case "radius": if (number>=0 && number<=100) return (float)number; break;
+                case "x": case "y": case "radius": case "frameRadius": if (number>=0 && number<=100) return (float)number; break;
                 case "w": if (number>=5 && number<=100) return (float)number; break;
                 case "h": if (number>=12 && number<=660) return (float)number; break;
                 case "size": if (number>=5 && number<=200) return (float)number; break;
                 case "hourWidth": case "minuteWidth": case "secondWidth": if (number>=.5 && number<=12) return (float)number; break;
                 case "hourLength": case "minuteLength": case "secondLength": if (number>=15 && number<=96) return (float)number; break;
-                case "line": if (number>=0 && number<=12) return (float)number; break;
+                case "line": case "frameLine": if (number>=0 && number<=12) return (float)number; break;
                 default: break;
             }
         }
@@ -315,7 +317,7 @@ final class Themes {
                 File file=File.createTempFile("asset",bound==0?".font":".png",dir); result.files.put(name,file);
                 try (OutputStream out=new FileOutputStream(file)) { total+=copy(zip,out,Math.min(MAX_FILE,MAX_TOTAL-total)); }
                 if (bound==0) {
-                    if (new Typeface.Builder(file).build()==null) throw new IOException("Invalid theme font");
+                    Assets.validateFont(file);
                 } else {
                     pixels+=imagePixels(file,bound);
                     if (pixels>18_000_000L) throw new IOException("Theme images are too large in total");

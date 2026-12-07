@@ -12,7 +12,7 @@ import java.util.List;
 public final class IceActivity extends SettingsPage {
     @Override void render() {
         begin("ICE contacts","Approved numbers available from the lock screen.",true);
-        togglePref("Show ICE on the lock screen","ice.enabled",false,"");
+        togglePref("Show ICE on the lock screen","ice.enabled",false,"Show the ICE button for approved contacts");
         if (checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED)
             row("Allow phone calls","Required to call approved numbers",()->requestPermissions(new String[]{Manifest.permission.CALL_PHONE},31));
         List<IceContacts.Contact> contacts=IceContacts.read(this);
@@ -21,7 +21,7 @@ public final class IceActivity extends SettingsPage {
             IceContacts.Contact contact=contacts.get(i);
             row(contact.name,contact.number,()->edit(contacts,index));
         }
-        if (contacts.size()<IceContacts.LIMIT) row("Add approved number","",()->edit(contacts,-1),true);
+        if (contacts.size()<IceContacts.LIMIT) row("Add approved number","Save a name and number the lock screen can call",()->edit(contacts,-1),true);
         note("Android handles call availability. Unlock for the phone app’s call controls.");
     }
     private void edit(List<IceContacts.Contact> contacts,int index) {

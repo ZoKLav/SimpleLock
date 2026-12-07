@@ -27,6 +27,7 @@ final class GlassStyle {
     private final GlassWallpaper wallpaper=new GlassWallpaper();
     private final GlassOptions options;
     private final GlassBattery battery;
+    private final GlassWeather weatherArt=new GlassWeather();
     private final GlassStatusBar statusBar;
     private final Typeface clockFont;
     private final GlassFlipClock flipClock;
@@ -46,7 +47,9 @@ final class GlassStyle {
         this.battery=new GlassBattery(options);
         this.statusBar=new GlassStatusBar(options);
         this.clockFont=Typeface.create(options.clockFamily,Typeface.NORMAL);
-        this.flipClock=options.flipClock?new GlassFlipClock(options,clockFont):null;
+        this.flipClock=options.flipClock?new GlassFlipClock(options.ramp(Tone.FLIP_CARD,
+            0xFF526674,0xFF2B3E4C,0xFF243746,0xFF12222F,0xFF344652),
+            options.color(Tone.FLIP_EDGE),options.color(Tone.CLOCK)):null;
         this.labelColor=options.color(Tone.SLIDE_LABEL);
         int alpha=Color.alpha(labelColor);
         this.shimmerBase=Color.argb(alpha,(int)(Color.red(labelColor)*.64f),
@@ -118,7 +121,7 @@ final class GlassStyle {
     }
 
     int face(Canvas canvas,RectF available,RectF track,RectF thumb,String time,String date,PowerReading power,
-             float d,boolean dragging,float powerBottom,Bitmap channelImage,long animationTime) {
+             float d,boolean dragging,float powerBottom,Assets assets,long animationTime,String weather,Weather.Reading reading) {
         float center=header.centerX();
         float clockHeight=header.bottom-clockSafeTop;
         float headerBottom=header.bottom;
@@ -136,19 +139,20 @@ final class GlassStyle {
         shelf(canvas,footer,false,d);
         float textWidth=Math.min(430*d,available.width()*.89f);
         float clockSize=options.number(CLOCK_SIZE)*d;
+        Typeface selectedFont=assets.glassClockFont==null?clockFont:assets.glassClockFont;
         boolean flipping=false;
         if (flipClock==null) {
             headerText(canvas,time,center,textWidth,options.fraction(CLOCK_Y),
-                Math.min(clockSize,clockHeight*.60f),options.color(Tone.CLOCK),clockFont);
+                Math.min(clockSize,clockHeight*.60f),options.color(Tone.CLOCK),selectedFont);
         } else {
             float tileHeight=Math.min(clockSize*1.05f,clockHeight*.54f);
             float y=headerPosition(options.fraction(CLOCK_Y),tileHeight/2+2*d);
-            flipping=flipClock.draw(canvas,time,center,y,tileHeight,textWidth,animationTime);
+            flipping=flipClock.draw(canvas,time,center,y,tileHeight,textWidth,selectedFont,1,animationTime);
         }
         headerText(canvas,date,center,textWidth,options.fraction(DATE_Y),
             Math.min(options.number(DATE_SIZE)*d,clockHeight*.24f),options.color(Tone.DATE),TEXT);
-        if (showsPower(power)) power(canvas,center,track.width(),headerBottom,powerBottom,power,d);
-        int sliderDelay=slider(canvas,track,thumb,d,dragging,channelImage,animationTime);
+        middle(canvas,center,track.width(),headerBottom,powerBottom,power,d,weather,reading);
+        int sliderDelay=slider(canvas,track,thumb,d,dragging,assets.channelImage,animationTime);
         return flipping?(sliderDelay==0?FRAME_MILLIS:Math.min(FRAME_MILLIS,sliderDelay)):sliderDelay;
     }
 
@@ -190,6 +194,39 @@ final class GlassStyle {
         use(new LinearGradient(0,edge,0,outside,0x9A03070C,0x0003070C,Shader.TileMode.CLAMP));
         canvas.drawRect(bounds.left,Math.min(edge,outside),bounds.right,Math.max(edge,outside),paint);
         if (layer>=0) canvas.restoreToCount(layer);
+    }
+
+    private void middle(Canvas canvas,float center,float laneWidth,float top,float bottom,PowerReading power,
+                        float d,String weather,Weather.Reading reading) {
+        if (weather!=null && bottom-top>=32*d) {
+            float height=Math.min(66*d,(bottom-top)*.38f);
+            float gap=Math.min(8*d,(bottom-top)*.06f);
+            boolean bigBattery=showsPower(power) && power.plugged && bottom-top-height-gap>=105*d;
+            float y;
+            if (bigBattery) {
+                float available=bottom-top-height-gap;
+                float meterHeight=Math.min(available*.86f,options.number(BATTERY_HEIGHT)*d);
+                y=top+(available-meterHeight)*options.fraction(BATTERY_Y);
+                top+=height+gap;
+            } else {
+                y=top+(bottom-top-height)/2;
+            }
+            RectF card=centered(center,y,Math.min(laneWidth,230*d),height);
+            if (!card.isEmpty()) {
+                pane(canvas,card,Math.min(18*d,height*.3f),d*.55f,Tone.STATUS_SURFACE,false);
+                float icon=Math.min(height*.61f,card.width()*.27f);
+                weatherArt.draw(canvas,card.centerX()-icon/2,card.top+height*.07f,icon,
+                    FaceArt.weatherIcon(reading==null?-1:reading.code),reading==null||reading.day);
+                text(canvas,weather,center,card.top+height*.80f,Math.min(13*d,height*.24f),card.width()*.87f,
+                    options.color(Tone.STATUS_TEXT),TEXT);
+            }
+            if (!bigBattery && showsPower(power)) {
+                // Leave room for the weather when the battery uses its compact readout.
+                power(canvas,center,laneWidth,top,y-gap,power,d);
+                return;
+            }
+        }
+        if (showsPower(power)) power(canvas,center,laneWidth,top,bottom,power,d);
     }
 
     private void power(Canvas canvas,float center,float laneWidth,float top,float bottom,PowerReading power,float d) {
@@ -332,13 +369,14 @@ final class GlassStyle {
         text(canvas,prompt,panel.centerX(),panel.top+panel.height()*.105f,Math.min(23*d,panel.height()*.105f),
             panel.width()*.83f,options.color(Tone.PIN_TEXT),TEXT);
         for (int i=0;i<keys.length;i++) {
+            if (keys[i].isEmpty()) continue;
             RectF cap=new RectF(cells[i]);
             cap.inset(Math.min(5*d,cap.width()*.085f),Math.min(5*d,cap.height()*.085f));
             if (cap.isEmpty()) continue;
             float radius=Math.min(13*d,cap.height()*.26f);
             if (i==pressed) cap.offset(0,Math.min(d,cap.height()*.05f));
             pane(canvas,cap,radius,.48f*d,i==pressed?Tone.PIN_PRESS:Tone.PIN_KEY,false);
-            text(canvas,keys[i],cap.centerX(),cap.centerY(),Math.min(27*d,cap.height()*.5f),
+            text(canvas,LockFace.displayKey(keys[i]),cap.centerX(),cap.centerY(),Math.min(27*d,cap.height()*.5f),
                 cap.width()*.80f,options.color(Tone.PIN_TEXT),TEXT);
         }
     }

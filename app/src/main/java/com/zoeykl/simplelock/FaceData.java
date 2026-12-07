@@ -24,8 +24,9 @@ final class FaceData {
     };
     FaceData(Context c,Design design,Runnable redraw) {
         this.c=c.getApplicationContext(); this.redraw=redraw; generation=Store.generation();
-        showSms=design.get(Design.Part.SMS).visible;
-        showWeather=design.get(Design.Part.WEATHER).visible || design.get(Design.Part.WEATHER_ICON).visible;
+        showSms=!design.glass && design.get(Design.Part.SMS).visible;
+        showWeather=design.glass?Store.of(c).getBoolean(GlassOptions.WEATHER_VISIBLE,false):
+            design.get(Design.Part.WEATHER).visible || design.get(Design.Part.WEATHER_ICON).visible;
         coords=Store.of(c).getString("coords",""); weather=Weather.cached(c,coords);
         weatherState=coords.isEmpty() ? "Weather location unset" : "Updating weather";
     }

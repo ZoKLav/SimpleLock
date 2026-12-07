@@ -19,11 +19,16 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
 final class Pin {
+    static final int MAX_LENGTH=32;
     static final int ROUNDS=210000;
     private static final String CREDENTIAL="pin.encrypted";
     private static final String ALIAS="simplelock.pin.v1";
     static boolean set(Context c) { return Store.of(c).contains(CREDENTIAL); }
-    static boolean valid(String text) { return text!=null && text.matches("[0-9]{4,12}"); }
+    static boolean valid(String text) {
+        return text!=null && text.length()>=4 && text.length()<=MAX_LENGTH
+            && text.chars().allMatch(ch->ch>=32 && ch<=126) && !text.trim().isEmpty();
+    }
+    static boolean usesKeyboard(Context c) { return Store.of(c).getBoolean("pin.keyboard",false); }
 
     static byte[] derive(char[] digits, byte[] salt) throws GeneralSecurityException {
         PBEKeySpec spec=new PBEKeySpec(digits,salt,ROUNDS,256);
@@ -32,7 +37,8 @@ final class Pin {
     }
     static final class Credential {
         final String envelope;
-        Credential(String envelope) { this.envelope=envelope; }
+        final boolean keyboard;
+        Credential(String envelope,boolean keyboard) { this.envelope=envelope; this.keyboard=keyboard; }
     }
     private static SecretKey key(boolean create) throws GeneralSecurityException {
         KeyStore store=KeyStore.getInstance("AndroidKeyStore");
@@ -48,6 +54,8 @@ final class Pin {
         return generator.generateKey();
     }
     static Credential create(char[] digits) throws GeneralSecurityException {
+        boolean keyboard=false;
+        for (char ch:digits) if (ch<'0' || ch>'9') { keyboard=true; break; }
         byte[] salt=new byte[16]; new SecureRandom().nextBytes(salt);
         byte[] hash=derive(digits,salt);
         byte[] verifier=ByteBuffer.allocate(48).put(salt).put(hash).array();
@@ -57,11 +65,11 @@ final class Pin {
             byte[] encrypted=cipher.doFinal(verifier), iv=cipher.getIV();
             if (iv.length!=12) throw new GeneralSecurityException("Unexpected AES-GCM IV");
             byte[] envelope=ByteBuffer.allocate(1+iv.length+encrypted.length).put((byte)1).put(iv).put(encrypted).array();
-            return new Credential(Base64.encodeToString(envelope,Base64.NO_WRAP));
+            return new Credential(Base64.encodeToString(envelope,Base64.NO_WRAP),keyboard);
         } finally { Arrays.fill(verifier,(byte)0); Arrays.fill(hash,(byte)0); }
     }
     static boolean save(Context c,Credential credential) {
-        return Store.of(c).edit().putString(CREDENTIAL,credential.envelope)
+        return Store.of(c).edit().putString(CREDENTIAL,credential.envelope).putBoolean("pin.keyboard",credential.keyboard)
             .remove("failures").remove("retryAt").commit();
     }
     static boolean matches(Context c,char[] digits) {
@@ -84,7 +92,7 @@ final class Pin {
         }
     }
     static void remove(Context c) {
-        Store.of(c).edit().remove(CREDENTIAL).remove("failures").remove("retryAt").commit();
+        Store.of(c).edit().remove(CREDENTIAL).remove("pin.keyboard").remove("failures").remove("retryAt").commit();
     }
     static long remaining(Context c) {
         return Math.max(0,(Store.of(c).getLong("retryAt",0)-System.currentTimeMillis()+999)/1000);

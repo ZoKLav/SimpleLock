@@ -35,10 +35,14 @@ final class LockFace extends ViewGroup {
     private final RectF content=new RectF();
     private final AnalogClock analog;
     private final boolean analogMode;
+    private final GlassFlipClock classicFlip;
     private final FaceData data;
     private final float density;
     private final RectF safe=new RectF(), track=new RectF(), thumb=new RectF(), panel=new RectF();
-    private final RectF[] cells=new RectF[12];
+    private static final int KEYBOARD_COLUMNS=10, KEYBOARD_ROWS=5;
+    private final RectF[] cells=new RectF[KEYBOARD_COLUMNS*KEYBOARD_ROWS];
+    private String[] keys=KEYS;
+    private boolean caps,symbols;
     private final Mechanics.Slide slide=new Mechanics.Slide();
     private final Mechanics.Corners corners=new Mechanics.Corners();
     private final SparseArray<PointF> touches=new SparseArray<>();
@@ -68,7 +72,7 @@ final class LockFace extends ViewGroup {
     private final Runnable tick=new Runnable() {
         @Override public void run() {
             if (!active || !isAttachedToWindow()) return;
-            if (!preview && !pin && glass==null) data.update();
+            if (!preview && !pin) data.update();
             invalidate(); postDelayed(this,1000-System.currentTimeMillis()%1000);
         }
     };
@@ -77,7 +81,14 @@ final class LockFace extends ViewGroup {
         super(ctx); c=ctx; this.preview=preview; this.exit=exit; pin=startPin;
         p=Store.of(c); ownerMessage=p.getString("owner.message",""); design=new Design(c); art=new FaceArt(c,design);
         glass=design.glass?new GlassStyle(new GlassOptions(p)):null;
-        analogMode=p.getBoolean("clock.analog",false); analog=new AnalogClock(p,design);
+        boolean flip=glass==null && p.getBoolean("clock.flip",false);
+        analogMode=!flip && p.getBoolean("clock.analog",false);
+        analog=new AnalogClock(p,design);
+        Design.Look trackStyle=design.get(TRACK);
+        int card=Design.color(p.getString("CLOCK.cardFill",Design.hex(trackStyle.fill)));
+        int rim=Design.color(p.getString("CLOCK.cardEdge",Design.hex(trackStyle.edge)));
+        classicFlip=flip?new GlassFlipClock(new int[]{card,card,card,
+            GlassOptions.opacity(card,213),card},rim,design.get(CLOCK).fill):null;
         data=new FaceData(c,design,this::invalidate); density=getResources().getDisplayMetrics().density;
         reverse=glass==null && p.getBoolean("reverse",false);
         String time=p.getString(glass==null?"clock.pattern":GlassOptions.CLOCK_PATTERN,"");
@@ -108,7 +119,8 @@ final class LockFace extends ViewGroup {
         closeIceDialog();
         removeCallbacks(glassFrame);
         if (glass!=null) glass.resetMotion();
-        verification++; busy=false; leaving=false; digits.setLength(0); message=""; ownerScroll=0;
+        if (classicFlip!=null) classicFlip.reset();
+        verification++; busy=false; leaving=false; clearEntry(); caps=symbols=false; message=""; ownerScroll=0;
         corners.clear(); touches.clear(); cornerStream=false;
         owner=-1; if (returning!=null) returning.cancel(); slide.cancel();
         if (pin) { pin=false; controls(); }
@@ -117,7 +129,7 @@ final class LockFace extends ViewGroup {
     private void cadence() {
         removeCallbacks(tick);
         if (active && isAttachedToWindow()) {
-            if (!preview && !pin && glass==null) data.start(); else data.stop();
+            if (!preview && !pin) data.start(); else data.stop();
             tick.run();
         } else data.stop();
     }
@@ -140,7 +152,7 @@ final class LockFace extends ViewGroup {
             observingBattery=false;
         }
         closeIceDialog();
-        verification++; digits.setLength(0); corners.clear(); touches.clear(); removeCallbacks(tick);
+        verification++; clearEntry(); corners.clear(); touches.clear(); removeCallbacks(tick);
         removeCallbacks(glassFrame);
         if (returning!=null) returning.cancel(); data.stop(); super.onDetachedFromWindow();
     }
@@ -165,15 +177,20 @@ final class LockFace extends ViewGroup {
     }
     private void controls() {
         removeAllViews();
+        keys=pin && Pin.usesKeyboard(c)?keyboardKeys():KEYS;
         if (!pin) {
             Button tab=button("Slide to unlock");
             tab.setOnClickListener(v->trigger());
             tab.setOnTouchListener((v,e)->drag(v,e));
             addView(tab);
         } else {
-            for (String key:KEYS) {
-                Button b=button(key.equals("⌫")?"Delete digit":key.equals("↵")?"Enter PIN":key);
-                b.setOnClickListener(v->press(key)); addView(b);
+            for (String key:keys) {
+                String description=key.equals("⌫")?"Delete character":key.equals("↵")?"Submit passcode":
+                    key.equals("⇧")?"Switch letter case":key.equals(" " )?"Space":key;
+                Button b=button(description);
+                if (key.isEmpty()) b.setVisibility(INVISIBLE);
+                b.setOnClickListener(v->press(key));
+                addView(b);
             }
         }
         if (!preview && IceContacts.enabled(c)) {
@@ -233,6 +250,21 @@ final class LockFace extends ViewGroup {
         b.setOnTouchListener((v,e)->{ postInvalidateOnAnimation(); return false; });
         return b;
     }
+    private String[] keyboardKeys() {
+        String[] result=new String[KEYBOARD_COLUMNS*KEYBOARD_ROWS];
+        java.util.Arrays.fill(result,"");
+        String alphabet="1234567890qwertyuiopasdfghjklzxcvbnm";
+        String punctuation="!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+        String characters=symbols?punctuation:caps?alphabet.toUpperCase(java.util.Locale.ROOT):alphabet;
+        for (int i=0;i<characters.length();i++) {
+            int slot=!symbols && i>=29?i+1:i;
+            result[slot]=String.valueOf(characters.charAt(i));
+        }
+        result[40]="⇧"; result[41]=symbols?"ABC":"#+=";
+        result[44]=" "; result[48]="⌫"; result[49]="↵";
+        return result;
+    }
+
     private void geometry(int w,int h) {
         RectF next=new RectF(Math.min(w/4f,insets.left),Math.min(h/4f,insets.top),
             w-Math.min(w/4f,insets.right),h-Math.min(h/4f,insets.bottom));
@@ -240,7 +272,7 @@ final class LockFace extends ViewGroup {
         safe.set(next);
         content.set(safe);
         if (glass!=null) content.top=glass.layoutStatus(safe,topCutout,waterfallTop,density);
-        boolean hasIce=getChildCount()>(pin?KEYS.length:1);
+        boolean hasIce=getChildCount()>(pin?keys.length:1);
         float iceWidth=Math.min(safe.width()*.4f,88*density);
         float iceHeight=Math.min(safe.height()*.14f,44*density);
         float iceCenter=safe.centerX(),iceBottom=safe.bottom-8*density;
@@ -287,13 +319,14 @@ final class LockFace extends ViewGroup {
         RectF grid=new RectF(panel);
         grid.inset(Math.min(10*density,panel.width()*.05f),Math.min(10*density,panel.height()*.04f));
         grid.top+=grid.height()*.20f;
-        float cw=grid.width()/3,ch=grid.height()/4;
-        for (int i=0;i<12;i++) {
-            float left=grid.left+i%3*cw,top=grid.top+i/3*ch;
+        int columns=keys==KEYS?3:KEYBOARD_COLUMNS,rows=keys==KEYS?4:KEYBOARD_ROWS;
+        float cw=grid.width()/columns,ch=grid.height()/rows;
+        for (int i=0;i<keys.length;i++) {
+            float left=grid.left+i%columns*cw,top=grid.top+i/columns*ch;
             cells[i].set(left,top,left+cw,top+ch);
         }
     }
-    private RectF touchBounds(int i) { return i==(pin?12:1)?iceBounds:pin?cells[i]:track; }
+    private RectF touchBounds(int i) { return i==(pin?keys.length:1)?iceBounds:pin?cells[i]:track; }
     @Override protected void onMeasure(int ws,int hs) {
         int w=MeasureSpec.getSize(ws),h=MeasureSpec.getSize(hs);
         setMeasuredDimension(w,h); geometry(w,h);
@@ -326,28 +359,34 @@ final class LockFace extends ViewGroup {
             drawGlass(cv);
             return;
         }
+        removeCallbacks(glassFrame);
         art.background(cv,getWidth(),getHeight(),pin);
         if (safe.isEmpty()) return;
         if (pin) {
             art.surface(cv,PANEL,panel);
             art.text(cv,PIN_STATUS,box(PIN_STATUS,panel),prompt());
-            for (int i=0;i<KEYS.length;i++) {
-                RectF key=design.keys[i].bounds(cells[i],density); art.surface(cv,design.keys[i],key); focus(cv,key,getChildAt(i));
-                Design.Look label=design.keyLabels[i]; art.text(cv,label,label.bounds(key,density),KEYS[i]);
+            for (int i=0;i<keys.length;i++) {
+                if (keys[i].isEmpty()) continue;
+                Design.Look surface=keys==KEYS?design.keys[i]:design.get(KEY);
+                Design.Look label=keys==KEYS?design.keyLabels[i]:design.get(KEY_LABEL);
+                RectF key=surface.bounds(cells[i],density);
+                art.surface(cv,surface,key); focus(cv,key,getChildAt(i));
+                art.text(cv,label,label.bounds(key,density),displayKey(keys[i]));
             }
             return;
         }
         ZonedDateTime now=ZonedDateTime.now();
         if (analogMode) analog.draw(cv,box(ANALOG,safe),now,density);
+        else if (classicFlip!=null) drawClassicFlip(cv,clock.format(now));
         else art.text(cv,CLOCK,box(CLOCK,safe),clock.format(now));
-        art.text(cv,DATE,box(DATE,safe),date.format(now));
-        Weather.Reading reading=preview ? new Weather.Reading(18,2,true,System.currentTimeMillis()) : data.weather;
-        String weather=reading==null ? data.weatherState : reading.label(p.getBoolean("fahrenheit",false),System.currentTimeMillis());
+        classicData(cv,DATE,date.format(now));
+        Weather.Reading reading=weatherReading();
+        String weather=weatherLabel(reading);
         art.glyph(cv,WEATHER_ICON,box(WEATHER_ICON,safe),FaceArt.weatherIcon(reading==null?-1:reading.code),reading==null||reading.day,false);
-        art.text(cv,WEATHER,box(WEATHER,safe),weather);
-        art.text(cv,SMS,box(SMS,safe),counter("sms.label","Unread SMS  ·  {count}",preview?2:data.sms));
-        art.text(cv,NOTICES,box(NOTICES,safe),counter("notice.label","Notifications  ·  {count}",preview?5:NoticeService.count));
-        art.message(cv,box(OWNER,safe),ownerMessage,ownerScroll);
+        classicData(cv,WEATHER,weather);
+        classicData(cv,SMS,counter("sms.label","Unread SMS  ·  {count}",preview?2:data.sms));
+        classicData(cv,NOTICES,counter("notice.label","Notifications  ·  {count}",preview?5:NoticeService.count));
+        classicData(cv,OWNER,ownerMessage);
         art.surface(cv,TRACK,track);
         art.text(cv,SLIDE_LABEL,box(SLIDE_LABEL,track),p.getString("slide.label","Slide to unlock"));
         art.glyph(cv,TARGET,box(TARGET,track),"arrows",true,reverse);
@@ -356,24 +395,62 @@ final class LockFace extends ViewGroup {
         art.glyph(cv,HANDLE_ICON,box(HANDLE_ICON,thumb),"lock",true,false);
         focus(cv,thumb,getChildAt(0));
     }
+    private long animationTime() {
+        return active && !leaving && isShown() && ValueAnimator.areAnimatorsEnabled()?SystemClock.uptimeMillis():0;
+    }
+
+    private void drawClassicFlip(Canvas canvas,String time) {
+        Design.Look clockLook=design.get(CLOCK);
+        if (!clockLook.visible) return;
+        RectF bounds=box(CLOCK,safe);
+        float height=Math.min(bounds.height()*.90f,clockLook.size*density*1.05f);
+        if (classicFlip.draw(canvas,time,bounds.centerX(),bounds.centerY(),height,bounds.width(),
+            art.font(clockLook),clockLook.align,animationTime())) postDelayed(glassFrame,32);
+    }
+
+    private void classicData(Canvas canvas,Design.Part part,String value) {
+        Design.Look look=design.get(part);
+        if (!look.visible || value.isEmpty()) return;
+        RectF bounds=box(part,safe);
+        String key=part.name()+".";
+        if (p.getBoolean(key+"frame",true)) {
+            Design.Look trackLook=design.get(TRACK);
+            int fill=Design.color(p.getString(key+"frameFill",Design.hex(GlassOptions.opacity(trackLook.fill,215))));
+            int edge=Design.color(p.getString(key+"frameEdge",Design.hex(trackLook.edge)));
+            art.frame(canvas,bounds,fill,edge,p.getFloat(key+"frameRadius",12),p.getFloat(key+"frameLine",1.5f));
+        }
+        if (part==OWNER) art.message(canvas,bounds,value,ownerScroll);
+        else art.text(canvas,look,bounds,value);
+    }
+
+    private Weather.Reading weatherReading() {
+        return preview?new Weather.Reading(18,2,true,System.currentTimeMillis()):data.weather;
+    }
+
+    private String weatherLabel(Weather.Reading reading) {
+        return reading==null?data.weatherState:reading.label(p.getBoolean("fahrenheit",false),System.currentTimeMillis());
+    }
+
     private void drawGlass(Canvas canvas) {
         removeCallbacks(glassFrame);
         glass.background(canvas,art.assets,design.fit,getWidth(),getHeight(),pin);
         if (safe.isEmpty()) return;
-        int ice=pin?KEYS.length:1;
+        int ice=pin?keys.length:1;
         if (pin) {
             int pressed=-1;
-            for (int i=0;i<KEYS.length;i++) if (getChildAt(i).isPressed()) pressed=i;
-            glass.keypad(canvas,panel,cells,prompt(),KEYS,pressed,density);
-            if (!isInTouchMode()) for (int i=0;i<KEYS.length;i++) focus(canvas,cells[i],getChildAt(i));
+            for (int i=0;i<keys.length;i++) if (getChildAt(i).isPressed()) pressed=i;
+            glass.keypad(canvas,panel,cells,prompt(),keys,pressed,density);
+            if (!isInTouchMode()) for (int i=0;i<keys.length;i++) focus(canvas,cells[i],getChildAt(i));
         } else {
             ZonedDateTime now=ZonedDateTime.now();
             thumb.offsetTo(slide.position-thumb.width()/2,thumb.top);
             float powerBottom=getChildCount()>ice?iceBounds.top-4*density:glass.footerTop();
-            boolean animate=active && !leaving && isShown() && ValueAnimator.areAnimatorsEnabled();
-            long frameTime=animate?SystemClock.uptimeMillis():0;
+            long frameTime=animationTime();
+            boolean showWeather=p.getBoolean(GlassOptions.WEATHER_VISIBLE,false);
+            Weather.Reading reading=showWeather?weatherReading():null;
             int delay=glass.face(canvas,content,track,thumb,clock.format(now),date.format(now),battery,
-                density,slide.dragging,powerBottom,art.assets.channelImage,frameTime);
+                density,slide.dragging,powerBottom,art.assets,frameTime,
+                showWeather?weatherLabel(reading):null,reading);
             if (delay>0) postDelayed(glassFrame,delay);
             if (!isInTouchMode()) focus(canvas,thumb,getChildAt(0));
         }
@@ -393,7 +470,10 @@ final class LockFace extends ViewGroup {
         long wait=preview?0:Pin.remaining(c);
         if (wait>0) return "Try again in "+wait+"s";
         if (SystemClock.uptimeMillis()<messageUntil && !message.isEmpty()) return message;
-        return digits.length()==0 ? (glass!=null?"Enter PIN":p.getString("pin.label","Enter PIN")) : "●●●●●●●●●●●●".substring(0,digits.length());
+        if (digits.length()==0) return entryLabel();
+        char[] mask=new char[digits.length()];
+        java.util.Arrays.fill(mask,'●');
+        return new String(mask);
     }
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (glass!=null || pin || !design.get(OWNER).visible || art.messageOverflow()<=0) return super.onTouchEvent(event);
@@ -442,28 +522,49 @@ final class LockFace extends ViewGroup {
         if (pin || leaving || !active) return;
         haptic(android.os.Build.VERSION.SDK_INT>=30?HapticFeedbackConstants.CONFIRM:HapticFeedbackConstants.VIRTUAL_KEY);
         if (!Pin.set(c)) { leaving=true; exit.close(false); return; }
-        pin=true; corners.clear(); touches.clear(); digits.setLength(0);
-        controls(); cadence(); announceForAccessibility("Enter PIN");
+        pin=true; corners.clear(); touches.clear(); clearEntry();
+        controls(); cadence(); announceForAccessibility(entryLabel());
     }
+    static String displayKey(String key) { return key.equals(" ")?"␣":key; }
+
+    private String entryLabel() {
+        if (Pin.usesKeyboard(c)) return "Enter passcode";
+        return glass!=null?"Enter PIN":p.getString("pin.label","Enter PIN");
+    }
+
+    private void clearEntry() {
+        for (int i=0;i<digits.length();i++) digits.setCharAt(i,'\0');
+        digits.setLength(0);
+    }
+
     private void press(String key) {
         if (!active || leaving || busy || (!preview && Pin.remaining(c)>0)) return;
         haptic(HapticFeedbackConstants.VIRTUAL_KEY); message="";
-        if (key.equals("⌫")) { if (digits.length()>0) digits.deleteCharAt(digits.length()-1); }
+        if (key.equals("⇧") || key.equals("#+=") || key.equals("ABC")) {
+            if (key.equals("⇧")) { caps=!caps; symbols=false; }
+            else symbols=key.equals("#+=");
+            controls();
+            return;
+        }
+        if (key.equals("⌫")) {
+            int last=digits.length()-1;
+            if (last>=0) { digits.setCharAt(last,'\0'); digits.setLength(last); }
+        }
         else if (key.equals("↵")) {
             if (preview) { leaving=true; exit.close(false); return; }
-            if (digits.length()<4) { status("Enter at least 4 digits"); return; }
+            if (digits.length()<4) { status("Enter at least 4 characters"); return; }
             int ticket=++verification;
             char[] entered=new char[digits.length()]; digits.getChars(0,digits.length(),entered,0);
-            digits.setLength(0); busy=true;
+            clearEntry(); busy=true;
             Jobs.pins.execute(()->{
                 boolean ok=Pin.matches(c,entered);
                 Jobs.main.post(()->{
                     if (ticket!=verification || !isAttachedToWindow() || leaving || !Store.locked(c)) return;
                     busy=false; Pin.attempt(c,ok);
-                    if (ok) { leaving=true; exit.close(false); } else status("Incorrect PIN");
+                    if (ok) { leaving=true; exit.close(false); } else status("Incorrect passcode");
                 });
             });
-        } else if (digits.length()<12) digits.append(key);
+        } else if (key.length()==1 && digits.length()<Pin.MAX_LENGTH) digits.append(key);
         invalidate();
     }
     private void status(String text) {
@@ -490,7 +591,7 @@ final class LockFace extends ViewGroup {
         else if (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP) {
             PointF a=touches.get(id); touches.remove(id); int k=corner(x,y);
             if (a!=null && k>=0 && k==corner(a.x,a.y) && corners.tap(k,e.getEventTime())) {
-                verification++; digits.setLength(0); leaving=true; exit.close(true); return true;
+                verification++; clearEntry(); leaving=true; exit.close(true); return true;
             }
         }
         boolean consume=cornerStream;
@@ -523,7 +624,7 @@ final class LockFace extends ViewGroup {
         if (!preview && e.getKeyCode()==KeyEvent.KEYCODE_BACK) return true;
         if (pin && e.getAction()==KeyEvent.ACTION_UP && e.getRepeatCount()==0) {
             char ch=(char)e.getUnicodeChar();
-            if (ch>='0' && ch<='9') { press(Character.toString(ch)); return true; }
+            if (keys==KEYS?ch>='0' && ch<='9':ch>=32 && ch<=126) { press(Character.toString(ch)); return true; }
             if (e.getKeyCode()==KeyEvent.KEYCODE_DEL) { press("⌫"); return true; }
             if (e.getKeyCode()==KeyEvent.KEYCODE_ENTER && !hasFocus()) { press("↵"); return true; }
         }
