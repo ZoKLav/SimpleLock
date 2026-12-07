@@ -64,7 +64,14 @@ public final class HomeActivity extends SettingsPage {
         weatherSettings(glass);
         section("Access");
         row("Display over other apps",Settings.canDrawOverlays(this)?"Allowed · show the lock over other apps":"Allow SimpleLock to appear over other apps",()->overlay(false));
-        if (!glass) counterSettings();
+        counterSettings(glass);
+        row("Incoming calls",IncomingCallPanel.allowed(this)
+            ?"Allowed · answer or decline from the lock screen"
+            :"Allow phone access to answer or decline from the lock screen",()->{
+                if (!IncomingCallPanel.allowed(this)) requestPermissions(new String[]{
+                    Manifest.permission.READ_PHONE_STATE,Manifest.permission.ANSWER_PHONE_CALLS},17);
+                else toast("Incoming call controls are enabled");
+            });
         row("Watcher notification","Silent status notification · managed by Android",this::watcherNotificationSettings);
         section("Root");
         toggle("Root assist","Can open SimpleLock on wake if the overlay is unavailable.",root,this::rootToggle);
@@ -90,13 +97,15 @@ public final class HomeActivity extends SettingsPage {
             i->p.edit().putBoolean("fahrenheit",i==1).apply()));
         note("Weather data by Open-Meteo · CC BY 4.0");
     }
-    private void counterSettings() {
+    private void counterSettings(boolean glass) {
         boolean listener=getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(
             new ComponentName(this,NoticeService.class));
-        row("Notification access",listener?"Allowed · counts dismissible entries":"Allow the notification counter",()->{
+        row("Notification access",listener?"Allowed · notification counts and available caller labels"
+            :"Allow notification counts and available caller labels",()->{
             try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
             catch (ActivityNotFoundException e) { toast("Notification access settings unavailable"); }
         });
+        if (glass) return;
         boolean sms=checkSelfPermission(Manifest.permission.READ_SMS)==PackageManager.PERMISSION_GRANTED;
         row("SMS inbox access",sms?"Allowed · counts unread SMS":"Request access to count unread SMS",()->{
             if (!sms) requestPermissions(new String[]{Manifest.permission.READ_SMS},12);

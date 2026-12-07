@@ -26,6 +26,7 @@ final class LockFace extends ViewGroup {
     interface Exit { void close(boolean recovery); }
     private static final String[] KEYS={"1","2","3","4","5","6","7","8","9","⌫","0","↵"};
     private final Context c;
+    private final IncomingCallPanel incomingCall;
     private final Exit exit;
     private final boolean preview,reverse;
     private final Design design;
@@ -73,12 +74,14 @@ final class LockFace extends ViewGroup {
         @Override public void run() {
             if (!active || !isAttachedToWindow()) return;
             if (!preview && !pin) data.update();
+            if (incomingCall!=null) incomingCall.refresh(!leaving,LockFace.this::closeIceDialog);
             invalidate(); postDelayed(this,1000-System.currentTimeMillis()%1000);
         }
     };
 
     LockFace(Context ctx,boolean preview,boolean startPin,Exit exit) {
         super(ctx); c=ctx; this.preview=preview; this.exit=exit; pin=startPin;
+        incomingCall=preview?null:new IncomingCallPanel(ctx);
         p=Store.of(c); ownerMessage=p.getString("owner.message",""); design=new Design(c); art=new FaceArt(c,design);
         glass=design.glass?new GlassStyle(new GlassOptions(p)):null;
         boolean flip=glass==null && p.getBoolean("clock.flip",false);
@@ -117,6 +120,7 @@ final class LockFace extends ViewGroup {
     }
     void fresh() {
         closeIceDialog();
+        if (incomingCall!=null) incomingCall.close();
         removeCallbacks(glassFrame);
         if (glass!=null) glass.resetMotion();
         if (classicFlip!=null) classicFlip.reset();
@@ -147,6 +151,7 @@ final class LockFace extends ViewGroup {
         requestApplyInsets(); cadence();
     }
     @Override protected void onDetachedFromWindow() {
+        if (incomingCall!=null) incomingCall.close();
         if (observingBattery) {
             c.getApplicationContext().unregisterReceiver(batteryEvents);
             observingBattery=false;
