@@ -4,7 +4,7 @@ SimpleLock is a customizable slide-to-unlock screen for Android 10 and later. I 
 
 **Android 10+ · Java · `com.zoeykl.simplelock` · by ZoeyKL**
 
-**[Changelog](CHANGELOG.md)
+**[Changelog](CHANGELOG.md)**
 
 ## Screenshots
 
