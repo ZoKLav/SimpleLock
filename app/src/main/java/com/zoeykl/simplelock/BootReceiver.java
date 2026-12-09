@@ -8,6 +8,7 @@ public final class BootReceiver extends BroadcastReceiver {
         boolean reboot=Intent.ACTION_BOOT_COMPLETED.equals(action);
         boolean updated=Intent.ACTION_MY_PACKAGE_REPLACED.equals(action);
         if (!Store.armed(c) || (!reboot && !updated)) return;
+        if (reboot) Store.of(c).edit().putBoolean("locked",true).putBoolean("boot.lock",true).commit();
 
         // An update restarts the watcher without treating an awake, unlocked phone as a new lock.
         try { WatchService.start(c,reboot?WatchService.BOOT:null); }

@@ -61,6 +61,18 @@ public final class HomeActivity extends SettingsPage {
         section("Emergency contacts");
         row("ICE contacts","Manage approved numbers for the lock screen",
             ()->startActivity(new Intent(this,IceActivity.class)));
+        android.app.role.RoleManager role=getSystemService(android.app.role.RoleManager.class);
+        if (role!=null && role.isRoleAvailable(android.app.role.RoleManager.ROLE_DIALER)) {
+            boolean selected=role.isRoleHeld(android.app.role.RoleManager.ROLE_DIALER);
+            row("In-call keypad",selected?"Enabled · SimpleLock is your default Phone app":
+                "Make SimpleLock your default Phone app to send keypad tones while locked",()->{
+                    if (!selected) startActivityForResult(role.createRequestRoleIntent(android.app.role.RoleManager.ROLE_DIALER),19);
+                    else if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED
+                        && android.os.Build.VERSION.SDK_INT>=33) {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},20);
+                    } else toast("The keypad appears during an active call");
+                });
+        }
         weatherSettings(glass);
         section("Access");
         row("Display over other apps",Settings.canDrawOverlays(this)?"Allowed · show the lock over other apps":"Allow SimpleLock to appear over other apps",()->overlay(false));
@@ -153,14 +165,15 @@ public final class HomeActivity extends SettingsPage {
         try { startActivity(intent); } catch (ActivityNotFoundException e) { toast("Notification settings unavailable"); }
     }
     private void enable() {
-        p.edit().putBoolean("armed",true).putBoolean("locked",false).commit();
+        Store.rememberBoot(this,p.edit()).putBoolean("armed",true).putBoolean("locked",false)
+            .remove("boot.lock").commit();
         try { WatchService.start(this,null); }
         catch (RuntimeException e) { p.edit().putBoolean("armed",false).commit(); toast("Could not start the screen watcher"); }
         render();
 
     }
     private void pauseLock() {
-        p.edit().putBoolean("armed",false).putBoolean("locked",false).commit();
+        p.edit().putBoolean("armed",false).putBoolean("locked",false).remove("boot.lock").commit();
         stopService(new Intent(this,WatchService.class)); render();
     }
     private void overlay(boolean enableAfter) {
@@ -285,5 +298,13 @@ public final class HomeActivity extends SettingsPage {
         if (request==12 && (results.length==0 || results[0]!=PackageManager.PERMISSION_GRANTED))
             toast("SMS access unavailable for this installation");
         render();
+    }
+
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request==19 && result==RESULT_OK && android.os.Build.VERSION.SDK_INT>=33
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},20);
+        }
     }
 }

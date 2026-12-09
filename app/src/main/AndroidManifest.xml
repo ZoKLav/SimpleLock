@@ -7,6 +7,7 @@
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
@@ -21,6 +22,22 @@
             </intent-filter>
         </activity>
         <activity android:name=".IceActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".PhoneActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="tel"/>
+            </intent-filter>
+        </activity>
+        <service android:name=".PhoneCallService" android:exported="true"
+            android:permission="android.permission.BIND_INCALL_SERVICE">
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true"/>
+            <intent-filter><action android:name="android.telecom.InCallService"/></intent-filter>
+        </service>
         <activity android:name=".StyleActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".PreviewActivity" android:exported="false" android:theme="@style/FaceTheme"/>
         <activity android:name=".WakeActivity" android:exported="false" android:theme="@style/FaceTheme"

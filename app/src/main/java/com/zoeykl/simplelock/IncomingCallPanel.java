@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.telecom.TelecomManager;
+import android.telecom.Call;
 import android.telecom.VideoProfile;
 import android.telephony.TelephonyManager;
 import android.view.WindowManager;
@@ -15,7 +16,10 @@ final class IncomingCallPanel {
     private final Context context;
     private AlertDialog dialog;
     private boolean handled;
+    private boolean showingActiveCall;
     private String displayedCaller;
+    private Call managedCall;
+    private int managedState;
 
     IncomingCallPanel(Context context) {
         this.context=context;
@@ -31,16 +35,25 @@ final class IncomingCallPanel {
             close();
             return;
         }
-        if (!ringing()) {
+        Call call=PhoneCallService.current();
+        if (call!=null) {
+            refreshManaged(call,beforeShow);
+            return;
+        }
+        if (managedCall!=null) close();
+        int state=callState();
+        boolean activeCall=state==TelephonyManager.CALL_STATE_OFFHOOK;
+        if (!activeCall && state!=TelephonyManager.CALL_STATE_RINGING) {
             handled=false;
             close();
             return;
         }
-        if (handled) return;
+        if (dialog!=null && showingActiveCall!=activeCall) close();
+        if (!activeCall && handled) return;
 
         TelecomManager telecom=context.getSystemService(TelecomManager.class);
         if (telecom==null) return;
-        String caller=NoticeService.ringingCaller(telecom);
+        String caller=activeCall?null:NoticeService.ringingCaller(telecom);
         if (dialog!=null) {
             if (!java.util.Objects.equals(caller,displayedCaller)) {
                 displayedCaller=caller;
@@ -50,10 +63,20 @@ final class IncomingCallPanel {
         }
         beforeShow.run();
         try {
-            dialog=IceContacts.dialog(context,new AlertDialog.Builder(context)
+            AlertDialog.Builder builder=new AlertDialog.Builder(context)
+                .setCancelable(false);
+            if (activeCall) {
+                dialog=IceContacts.dialog(context,builder
+                    .setTitle("Call in progress")
+                    .setMessage("SimpleLock is still locked.")
+                    .setPositiveButton("Hang up",null));
+                showingActiveCall=true;
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->hangUp(telecom));
+                return;
+            }
+            dialog=IceContacts.dialog(context,builder
                 .setTitle("Incoming call")
                 .setMessage(message(caller))
-                .setCancelable(false)
                 .setPositiveButton("Answer",null)
                 .setNegativeButton("Decline",null)
                 .setNeutralButton("Return to lock",(d,w)->{ handled=true; close(); }));
@@ -71,6 +94,55 @@ final class IncomingCallPanel {
             dialog=null;
         }
         displayedCaller=null;
+        showingActiveCall=false;
+        managedCall=null;
+    }
+
+    private void refreshManaged(Call call,Runnable beforeShow) {
+        int state=call.getState();
+        if (dialog!=null && managedCall==call && managedState==state) return;
+        close();
+        beforeShow.run();
+        boolean ringing=state==Call.STATE_RINGING;
+        boolean active=state==Call.STATE_ACTIVE;
+        try {
+            AlertDialog.Builder builder=new AlertDialog.Builder(context)
+                .setTitle(ringing?"Incoming call":"Call in progress").setCancelable(false);
+            if (ringing) {
+                Call.Details details=call.getDetails();
+                String label=details==null || details.getHandle()==null
+                    || details.getHandlePresentation()!=TelecomManager.PRESENTATION_ALLOWED
+                    ?null:details.getHandle().getSchemeSpecificPart();
+                builder.setMessage(message(label)).setPositiveButton("Answer",null).setNegativeButton("Decline",null);
+            } else {
+                if (active) builder.setView(new CallPad(context,call));
+                else builder.setMessage("Waiting for the call to connect.");
+                builder.setNegativeButton("Hang up",null);
+            }
+            dialog=IceContacts.dialog(context,builder);
+            managedCall=call;
+            managedState=state;
+            if (ringing) dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v->perform(call,state,()->call.answer(VideoProfile.STATE_AUDIO_ONLY)));
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+                .setOnClickListener(v->perform(call,state,()->{
+                    if (ringing) call.reject(false,null); else call.disconnect();
+                }));
+            Design design=new Design(context);
+            GlassOptions glass=design.glass?new GlassOptions(Store.of(context)):null;
+            int ink=glass==null?design.get(Design.Part.KEY_LABEL).fill:glass.color(GlassOptions.Tone.PIN_TEXT);
+            int fill=glass==null?design.get(Design.Part.PANEL).fill:glass.color(GlassOptions.Tone.PIN_PANEL);
+            if (dialog.getWindow()!=null) dialog.getWindow().setBackgroundDrawable(
+                new android.graphics.drawable.ColorDrawable(0xff000000|(fill&0xffffff)));
+            if (ringing) dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(ink);
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(ink);
+        } catch (WindowManager.BadTokenException | SecurityException ignored) { close(); }
+    }
+
+    private void perform(Call call,int state,Runnable action) {
+        if (!Store.locked(context) || PhoneCallService.current()!=call || call.getState()!=state) return;
+        try { action.run(); }
+        catch (RuntimeException e) { Toast.makeText(context,"The phone could not handle this call",Toast.LENGTH_SHORT).show(); }
     }
 
     private String message(String caller) {
@@ -78,17 +150,17 @@ final class IncomingCallPanel {
     }
 
     @SuppressWarnings("deprecation")
-    private boolean ringing() {
-        if (!allowed(context)) return false;
+    private int callState() {
+        if (!allowed(context)) return TelephonyManager.CALL_STATE_IDLE;
         TelephonyManager phone=context.getSystemService(TelephonyManager.class);
-        if (phone==null) return false;
-        try { return phone.getCallState()==TelephonyManager.CALL_STATE_RINGING; }
-        catch (RuntimeException ignored) { return false; }
+        if (phone==null) return TelephonyManager.CALL_STATE_IDLE;
+        try { return phone.getCallState(); }
+        catch (RuntimeException ignored) { return TelephonyManager.CALL_STATE_IDLE; }
     }
 
     @SuppressWarnings("deprecation")
     private void respond(TelecomManager telecom,boolean answer) {
-        if (!Store.locked(context) || !ringing()) {
+        if (!Store.locked(context) || callState()!=TelephonyManager.CALL_STATE_RINGING) {
             close();
             return;
         }
@@ -103,5 +175,14 @@ final class IncomingCallPanel {
         } catch (RuntimeException e) {
             Toast.makeText(context,"The phone could not handle this call",Toast.LENGTH_SHORT).show();
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void hangUp(TelecomManager telecom) {
+        if (!Store.locked(context) || callState()!=TelephonyManager.CALL_STATE_OFFHOOK) return;
+        try {
+            if (telecom.endCall()) return;
+        } catch (RuntimeException ignored) { }
+        Toast.makeText(context,"The phone could not end this call",Toast.LENGTH_SHORT).show();
     }
 }

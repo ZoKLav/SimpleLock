@@ -20,7 +20,8 @@ public final class WatchService extends Service implements DisplayManager.Displa
     private DisplayManager displays;
     private boolean rootPending,dark;
     private final Runnable ensureFace=()->{
-        if (Store.locked(this) && face==null && !activityVisible
+        if (Store.locked(this) && !Store.bootChanged(this) && !Store.of(this).getBoolean("boot.lock",false)
+            && face==null && !activityVisible
             && getSystemService(PowerManager.class).isInteractive()) release(this,false);
     };
     private long lastRoot=-10000;
@@ -53,7 +54,8 @@ public final class WatchService extends Service implements DisplayManager.Displa
 
     static boolean release(Context c,boolean reset) {
         if (!Store.locked(c)) return true;
-        boolean ok=reset ? Store.reset(c) : Store.of(c).edit().putBoolean("locked",false).commit();
+        boolean ok=reset ? Store.reset(c) : Store.rememberBoot(c,Store.of(c).edit())
+            .putBoolean("locked",false).remove("boot.lock").commit();
         if (!ok) return false;
         if (instance!=null) {
             instance.removeFace();
@@ -84,6 +86,7 @@ public final class WatchService extends Service implements DisplayManager.Displa
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId) {
         if (!Store.armed(this)) { stopSelf(); return START_NOT_STICKY; }
+        if (!Store.of(this).contains("boot.count")) Store.rememberBoot(this,Store.of(this).edit()).apply();
         boolean awake=getSystemService(PowerManager.class).isInteractive();
         String action=intent==null?null:intent.getAction();
         if (!awake) sleep();

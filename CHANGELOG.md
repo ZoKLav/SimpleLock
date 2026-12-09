@@ -2,6 +2,32 @@
 
 **SimpleLock by ZoeyKL**
 
+## 1.16 — In-call keypad and appearance menus
+
+- Added an in-call keypad for sending DTMF tones during active calls when SimpleLock is selected as Android’s default Phone app.
+- Reused the active Classic or Glass keypad appearance, including the shared customization controls, and added a preview.
+- Added submenus for Classic clock, information, slider and keypad settings, and split the Glass header and slider editors into focused pages.
+
+## 1.15 — Lock-screen calling
+
+- Removed the optional outgoing dial pad. The lock-screen controls for supported incoming and active calls remain available.
+
+## 1.14 — Outgoing dial pad
+
+- Added an optional outgoing dial pad to the lock screen.
+
+## 1.13 — Call controls and boot lock state
+
+- Added Hang up while a supported cellular call is active on the SimpleLock screen.
+- Saved the armed lock state as soon as Android delivers boot completion and kept boot locks from clearing when the lock window takes too long to open.
+- Added a boot-count check so an armed install can recognize a restart on its next launch if it previously recorded the boot count.
+
+## 1.12 — Incoming calls on the lock screen
+
+- Added an Incoming calls permission entry for Classic and Glass.
+- Added Answer and Decline to the lock screen for supported incoming phone calls. Answer requests audio only. The SimpleLock lock state and configured guards stay in effect during the call.
+- Shows an available caller label from the default dialer's incoming-call notification when notification access is enabled.
+
 ## 1.11 — Longer passcodes and Glass weather
 
 - Increased the passcode limit to 32 characters. Numeric PINs retain the number pad, and passcodes with letters or symbols use a built-in keyboard.

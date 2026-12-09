@@ -29,11 +29,26 @@ public final class StyleActivity extends SettingsPage {
         super.onSaveInstanceState(b); b.putString("page",page); b.putString("asset",assetKey); b.putBoolean("font",font); b.putInt("keyIndex",keyIndex);
     }
     private void open(String id) { keyIndex=-1; page=id; changePage=true; render(); }
-    @Override public void onBackPressed() { if (!page.isEmpty()) open(""); else super.onBackPressed(); }
+    @Override public void onBackPressed() {
+        if (page.isEmpty()) super.onBackPressed();
+        else open(parentPage());
+    }
+
+    private String parentPage() {
+        switch (page) {
+            case "glass.header.panel": case "glass.header.status": case "glass.header.clock": return "glass.header";
+            case "glass.slider.channel": case "glass.slider.handle": case "glass.slider.label": return "glass.slider";
+            case "CLOCK": case "ANALOG": case "DATE": return "classic.clock";
+            case "WEATHER_ICON": case "WEATHER": case "SMS": case "NOTICES": case "OWNER": return "classic.info";
+            case "TRACK": case "THUMB": case "HANDLE_ICON": case "SLIDE_LABEL": case "TARGET": return "classic.slider";
+            case "PANEL": case "PIN_STATUS": case "KEY": case "KEY_LABEL": return "classic.pin";
+            default: return "";
+        }
+    }
     @Override void render() {
         boolean preserve=!changePage; changePage=false;
         boolean glass=p.getBoolean(GlassStyle.ENABLED,false);
-        if (glass && !page.isEmpty() && !page.equals("background") && !page.startsWith("glass.")) {
+        if (glass && !page.isEmpty() && !page.equals("background") && !page.equals("themes") && !page.startsWith("glass.")) {
             page="";
             preserve=false;
         } else if (!glass && page.startsWith("glass.")) {
@@ -47,32 +62,29 @@ public final class StyleActivity extends SettingsPage {
             String[] styles={"Classic","Glass"};
             row("Lock screen style",styles[glass?1:0]+" · Choose the overall lock-screen layout",()->choice("Lock screen style",styles,glass?1:0,
                 mode->p.edit().putBoolean(GlassStyle.ENABLED,mode==1).apply()));
+            row("Themes","Presets, import and export",()->open("themes"));
+            row("Wallpaper","Image, preset and scaling",()->open("background"));
             if (glass) {
-                section("Glass");
-                row("Lock wallpaper","Image and scaling",()->open("background"));
-                row("Header and clock","Height, transparency and type",()->open("glass.header"));
+                row("Header, status bar and clock","Panels, clock styles and display options",()->open("glass.header"));
                 row("Footer","Height, transparency and color",()->open("glass.footer"));
-                row("Slider","Separate channel image, shapes and colors",()->open("glass.slider"));
+                row("Slider","Channel, handle and caption",()->open("glass.slider"));
                 row("Battery","Size, position and bar colors",()->open("glass.battery"));
-                row("PIN pad and ICE","Panel, buttons and text",()->open("glass.pin"));
-                section("Themes");
-                themeActions();
-                return;
+                row("Keypads and ICE","Shared PIN and in-call keypad appearance",()->open("glass.pin"));
+            } else {
+                row("Clock and date","Clock type, time, and date",()->open("classic.clock"));
+                row("Weather and information","Weather, counters and owner message",()->open("classic.info"));
+                row("Slider","Track, handle, caption and gesture",()->open("classic.slider"));
+                row("Keypads","Shared PIN and in-call keypad appearance",()->open("classic.pin"));
             }
-            section("Themes");
+            return;
+        }
+        if (page.equals("themes")) {
+            begin("Themes","",preserve);
             themeActions();
-            section("Canvas"); row("Background","Color, image and PIN screen tint",()->open("background"));
-            section("Clock and information");
-            boolean analog=p.getBoolean("clock.analog",false);
-            boolean flip=p.getBoolean("clock.flip",false);
-            String[] modes={"Digital","Analog","Flip"};
-            int selected=flip?2:analog?1:0;
-            row("Clock type",modes[selected]+" · Choose digits, hands, or animated cards",()->choice("Clock type",modes,selected,
-                mode->p.edit().putBoolean("clock.analog",mode==1).putBoolean("clock.flip",mode==2).apply()));
-            row(modes[selected]+" clock","Size, position and colors",()->open(selected==1?ANALOG.name():CLOCK.name()));
-            parts(DATE,WEATHER_ICON,WEATHER,SMS,NOTICES,OWNER);
-            section("Slide to unlock"); parts(TRACK,THUMB,HANDLE_ICON,SLIDE_LABEL,TARGET);
-            section("PIN pad"); parts(PANEL,PIN_STATUS,KEY,KEY_LABEL);
+            return;
+        }
+        if (page.startsWith("classic.")) {
+            renderClassicGroup(preserve);
             return;
         }
         if (page.equals("background")) {
@@ -161,6 +173,42 @@ public final class StyleActivity extends SettingsPage {
         row("Restore this element","Reset this element’s appearance to its defaults",()->dialog().setTitle("Restore "+a.title.toLowerCase(java.util.Locale.getDefault())+"?")
             .setNegativeButton("Cancel",null).setPositiveButton("Restore",(dialog,which)->{ if (usable()) restore(a); }).show());
     }
+    private void renderClassicGroup(boolean preserve) {
+        switch (page) {
+            case "classic.clock":
+                begin("Clock and date","",preserve);
+                boolean analog=p.getBoolean("clock.analog",false);
+                boolean flip=p.getBoolean("clock.flip",false);
+                String[] modes={"Digital","Analog","Flip"};
+                int selected=flip?2:analog?1:0;
+                row("Clock type",modes[selected]+" · Choose digits, hands, or animated cards",()->choice("Clock type",modes,selected,
+                    mode->p.edit().putBoolean("clock.analog",mode==1).putBoolean("clock.flip",mode==2).apply()));
+                row(modes[selected]+" clock","Size, position and colors",()->open(selected==1?ANALOG.name():CLOCK.name()));
+                parts(DATE);
+                break;
+            case "classic.info":
+                begin("Weather and information","",preserve);
+                parts(WEATHER_ICON,WEATHER,SMS,NOTICES,OWNER);
+                break;
+            case "classic.slider":
+                begin("Slider","",preserve);
+                parts(TRACK,THUMB,HANDLE_ICON,SLIDE_LABEL,TARGET);
+                break;
+            case "classic.pin":
+                begin("Keypads","The PIN pad and in-call keypad share the same style controls.",preserve);
+                previewRow(true);
+                previewCallPad();
+                parts(PANEL,PIN_STATUS,KEY,KEY_LABEL);
+                break;
+            default: open(""); break;
+        }
+    }
+
+    private void previewCallPad() {
+        row("Preview in-call keypad","Show the keypad without making a call",()->
+            dialog().setTitle("In-call keypad").setView(new CallPad(this,null)).setPositiveButton("Close",null).show());
+    }
+
     private void themeActions() {
         row("Color presets","Matching colors and wallpaper for Classic and Glass",()->choice("Color presets",Themes.PRESETS,-1,
             index->Themes.preset(this,index)));
@@ -171,18 +219,30 @@ public final class StyleActivity extends SettingsPage {
     private void renderGlass(boolean preserve) {
         switch (page) {
             case "glass.header":
-                begin("Header and clock","",preserve);
+                begin("Header, status bar and clock","",preserve);
+                row("Header panel","Height, colors and transparency",()->open("glass.header.panel"));
+                row("Status bar","Visibility, height and colors",()->open("glass.header.status"));
+                row("Clock and date","Styles, sizing, colors and typography",()->open("glass.header.clock"));
+                break;
+            case "glass.header.panel":
+                begin("Header panel","",preserve);
                 previewRow(false);
                 metric(HEADER_HEIGHT);
                 transparency(HEADER_TRANSPARENCY);
                 tones(Tone.HEADER,Tone.HEADER_RIM);
-                section("Status bar");
+                break;
+            case "glass.header.status":
+                begin("Status bar","",preserve);
+                previewRow(false);
                 togglePref("Show status bar",GlassOptions.STATUS_VISIBLE,true,"Battery and notification count");
                 if (p.getBoolean(GlassOptions.STATUS_VISIBLE,true)) {
                     metric(STATUS_HEIGHT);
                     tones(Tone.STATUS_SURFACE,Tone.STATUS_TEXT);
                 }
-                section("Clock and date");
+                break;
+            case "glass.header.clock":
+                begin("Clock and date","",preserve);
+                previewRow(false);
                 list("Clock style",GlassOptions.CLOCK_STYLE,GlassOptions.CLOCK_STYLES,GlassOptions.CLOCK_STYLES);
                 metrics(CLOCK_SIZE,CLOCK_Y,DATE_SIZE,DATE_Y);
                 tones(Tone.CLOCK,Tone.DATE);
@@ -204,7 +264,13 @@ public final class StyleActivity extends SettingsPage {
             case "glass.slider":
                 begin("Slider","",preserve);
                 previewRow(false);
-                section("Channel");
+                row("Channel","Fit, artwork, shape and colors",()->open("glass.slider.channel"));
+                row("Handle","Shape, size and arrow colors",()->open("glass.slider.handle"));
+                row("Caption","Text, shimmer, color and size",()->open("glass.slider.label"));
+                break;
+            case "glass.slider.channel":
+                begin("Slider channel","",preserve);
+                previewRow(false);
                 list("Channel shape",GlassOptions.CHANNEL_SHAPE,GlassOptions.SHAPES,GlassOptions.SHAPES);
                 metrics(CHANNEL_WIDTH,CHANNEL_HEIGHT,CHANNEL_Y);
                 assetRow("Channel background image",GlassOptions.CHANNEL_IMAGE,false);
@@ -213,11 +279,17 @@ public final class StyleActivity extends SettingsPage {
                     metric(CHANNEL_IMAGE_OPACITY);
                 }
                 tones(Tone.CHANNEL,Tone.CHANNEL_RIM);
-                section("Handle");
+                break;
+            case "glass.slider.handle":
+                begin("Slider handle","",preserve);
+                previewRow(false);
                 list("Handle shape",GlassOptions.HANDLE_SHAPE,GlassOptions.SHAPES,GlassOptions.SHAPES);
                 metric(HANDLE_SIZE);
                 tones(Tone.HANDLE,Tone.HANDLE_RIM,Tone.ARROW);
-                section("Label");
+                break;
+            case "glass.slider.label":
+                begin("Slider caption","",preserve);
+                previewRow(false);
                 caption("Slider text",GlassOptions.SLIDER_TEXT,"Slide to unlock",false);
                 togglePref("Text shimmer",GlassOptions.SLIDER_SHIMMER,true,"Sweep a highlight across the caption");
                 metric(LABEL_SIZE);
@@ -231,13 +303,15 @@ public final class StyleActivity extends SettingsPage {
                 tones(Tone.SHELL,Tone.FILLED,Tone.LOW,Tone.UNLIT,Tone.POWER_TEXT);
                 break;
             case "glass.pin":
-                begin("PIN pad and ICE","",preserve);
+                begin("Keypads and ICE","The PIN pad and in-call keypad share the same style controls.",preserve);
                 previewRow(true);
+                previewCallPad();
                 metrics(PIN_WIDTH,PIN_HEIGHT);
                 tones(Tone.PIN_VEIL,Tone.PIN_PANEL,Tone.PIN_KEY,Tone.PIN_PRESS,Tone.PIN_TEXT,Tone.ICE);
                 break;
             default: open(""); return;
         }
+        if (page.equals("glass.header") || page.equals("glass.slider")) return;
         row("Restore this section","Reset the controls on this page to their defaults",()->dialog().setTitle("Restore this section’s defaults?")
             .setNegativeButton("Cancel",null).setPositiveButton("Restore",(d,w)->{
                 if (usable()) restoreGlassSection();
@@ -247,23 +321,31 @@ public final class StyleActivity extends SettingsPage {
     private void restoreGlassSection() {
         String[] keys;
         switch (page) {
-            case "glass.header":
+            case "glass.header.panel":
+                keys=keys(new Metric[]{HEADER_HEIGHT,HEADER_TRANSPARENCY},new Tone[]{Tone.HEADER,Tone.HEADER_RIM});
+                break;
+            case "glass.header.status":
+                keys=keys(new Metric[]{STATUS_HEIGHT},new Tone[]{Tone.STATUS_SURFACE,Tone.STATUS_TEXT},GlassOptions.STATUS_VISIBLE);
+                break;
+            case "glass.header.clock":
                 Assets.use(this,GlassOptions.CLOCK_FONT_FILE,null);
-                keys=keys(new Metric[]{HEADER_HEIGHT,HEADER_TRANSPARENCY,STATUS_HEIGHT,CLOCK_SIZE,DATE_SIZE,CLOCK_Y,DATE_Y},
-                    new Tone[]{Tone.HEADER,Tone.HEADER_RIM,Tone.STATUS_SURFACE,Tone.STATUS_TEXT,Tone.CLOCK,Tone.DATE,
-                        Tone.FLIP_CARD,Tone.FLIP_EDGE},
-                    GlassOptions.STATUS_VISIBLE,GlassOptions.CLOCK_STYLE,GlassOptions.CLOCK_FONT,
-                    GlassOptions.CLOCK_PATTERN,GlassOptions.DATE_PATTERN);
+                keys=keys(new Metric[]{CLOCK_SIZE,DATE_SIZE,CLOCK_Y,DATE_Y},
+                    new Tone[]{Tone.CLOCK,Tone.DATE,Tone.FLIP_CARD,Tone.FLIP_EDGE},
+                    GlassOptions.CLOCK_STYLE,GlassOptions.CLOCK_FONT,GlassOptions.CLOCK_PATTERN,GlassOptions.DATE_PATTERN);
                 break;
             case "glass.footer":
                 keys=keys(new Metric[]{FOOTER_HEIGHT,FOOTER_TRANSPARENCY},new Tone[]{Tone.FOOTER,Tone.FOOTER_RIM});
                 break;
-            case "glass.slider":
+            case "glass.slider.channel":
                 Assets.use(this,GlassOptions.CHANNEL_IMAGE,null);
-                keys=keys(new Metric[]{CHANNEL_WIDTH,CHANNEL_HEIGHT,CHANNEL_Y,CHANNEL_IMAGE_OPACITY,HANDLE_SIZE,LABEL_SIZE},
-                    new Tone[]{Tone.CHANNEL,Tone.CHANNEL_RIM,Tone.HANDLE,Tone.HANDLE_RIM,Tone.ARROW,Tone.SLIDE_LABEL},
-                    GlassOptions.CHANNEL_FIT,GlassOptions.CHANNEL_SHAPE,GlassOptions.HANDLE_SHAPE,
-                    GlassOptions.SLIDER_TEXT,GlassOptions.SLIDER_SHIMMER);
+                keys=keys(new Metric[]{CHANNEL_WIDTH,CHANNEL_HEIGHT,CHANNEL_Y,CHANNEL_IMAGE_OPACITY},
+                    new Tone[]{Tone.CHANNEL,Tone.CHANNEL_RIM},GlassOptions.CHANNEL_FIT,GlassOptions.CHANNEL_SHAPE);
+                break;
+            case "glass.slider.handle":
+                keys=keys(new Metric[]{HANDLE_SIZE},new Tone[]{Tone.HANDLE,Tone.HANDLE_RIM,Tone.ARROW},GlassOptions.HANDLE_SHAPE);
+                break;
+            case "glass.slider.label":
+                keys=keys(new Metric[]{LABEL_SIZE},new Tone[]{Tone.SLIDE_LABEL},GlassOptions.SLIDER_TEXT,GlassOptions.SLIDER_SHIMMER);
                 break;
             case "glass.battery":
                 keys=keys(new Metric[]{BATTERY_WIDTH,BATTERY_HEIGHT,BATTERY_Y,CHARGE_DIM},
