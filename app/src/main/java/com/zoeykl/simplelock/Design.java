@@ -11,24 +11,24 @@ import java.util.Locale;
 final class Design {
     enum Kind { SURFACE, TYPE, ICON }
     enum Part {
-        CLOCK("Clock", Kind.TYPE, 50, 13, 86, 108, 76, "E9F4E7", "00000000", 0, 0),
-        ANALOG("Analog clock", Kind.SURFACE, 50, 12, 46, 156, 0, "30101413", "FFDCEAE0", 1.5f, 0),
-        DATE("Date", Kind.TYPE, 50, 29, 86, 44, 22, "B5C4BA", "00000000", 0, 0),
-        WEATHER_ICON("Weather icon", Kind.ICON, 50, 39, 15, 42, 33, "B8DC9D", "00000000", 0, 0),
-        WEATHER("Weather text", Kind.TYPE, 50, 48, 72, 42, 18, "DEE8E0", "00000000", 0, 0),
-        SMS("SMS count", Kind.TYPE, 50, 56, 64, 34, 16, "C5CFC7", "00000000", 0, 0),
-        NOTICES("Notification count", Kind.TYPE, 50, 63, 64, 34, 16, "C5CFC7", "00000000", 0, 0),
-        OWNER("Owner message", Kind.TYPE, 50, 72, 86, 76, 17, "DBE8DA", "00000000", 0, 0),
-        BATTERY("Glass battery", Kind.SURFACE, 50, 54, 72, 136, 0, "FFF0B253", "FFADCBD0", 1.4f, 0),
-        TRACK("Slider track", Kind.SURFACE, 50, 83, 89, 62, 0, "FF28332E", "FF617367", 1.5f, 18),
-        THUMB("Sliding handle", Kind.SURFACE, 0, 50, 23, 54, 0, "FFA9D78B", "FFE1F3C8", 1.3f, 15),
-        HANDLE_ICON("Handle icon", Kind.ICON, 50, 50, 88, 46, 27, "FF1C3527", "00000000", 0, 0),
-        SLIDE_LABEL("Slider label", Kind.TYPE, 66, 50, 58, 40, 16, "FFD9E4D9", "00000000", 0, 0),
-        TARGET("Slider arrows", Kind.ICON, 97, 50, 14, 39, 23, "FFA9CA9A", "00000000", 0, 0),
-        PANEL("PIN panel", Kind.SURFACE, 50, 50, 88, 396, 0, "FF1B2823", "FF45574C", 1, 24),
-        PIN_STATUS("PIN prompt and dots", Kind.TYPE, 50, 3, 92, 61, 22, "FFEBF2EA", "00000000", 0, 0),
-        KEY("PIN keys", Kind.SURFACE, 50, 50, 91, 59, 0, "FF2A3931", "FF506456", 1, 14),
-        KEY_LABEL("PIN key labels", Kind.TYPE, 50, 50, 92, 55, 24, "FFE1EDDF", "00000000", 0, 0);
+        CLOCK("Clock", Kind.TYPE, 50, 13, 86, 108, 76, "FFF0F2", "00000000", 0, 0),
+        ANALOG("Analog clock", Kind.SURFACE, 50, 12, 46, 156, 0, "501B0C10", "FFFF8795", 1.5f, 0),
+        DATE("Date", Kind.TYPE, 50, 29, 86, 44, 22, "E4B6BD", "00000000", 0, 0),
+        WEATHER_ICON("Weather icon", Kind.ICON, 50, 39, 15, 42, 33, "FF6074", "00000000", 0, 0),
+        WEATHER("Weather text", Kind.TYPE, 50, 48, 72, 42, 18, "F9DDE1", "00000000", 0, 0),
+        SMS("SMS count", Kind.TYPE, 50, 56, 64, 34, 16, "ECC8CD", "00000000", 0, 0),
+        NOTICES("Notification count", Kind.TYPE, 50, 63, 64, 34, 16, "ECC8CD", "00000000", 0, 0),
+        OWNER("Owner message", Kind.TYPE, 50, 72, 86, 76, 17, "F5D9DD", "00000000", 0, 0),
+        BATTERY("Glass battery", Kind.SURFACE, 50, 54, 72, 136, 0, "FFF0455A", "FF883847", 1.4f, 0),
+        TRACK("Slider track", Kind.SURFACE, 50, 83, 89, 62, 0, "FF24151A", "FF80333F", 1.5f, 18),
+        THUMB("Sliding handle", Kind.SURFACE, 0, 50, 23, 54, 0, "FFF34258", "FFFF98A4", 1.3f, 15),
+        HANDLE_ICON("Handle icon", Kind.ICON, 50, 50, 88, 46, 27, "FF19080D", "00000000", 0, 0),
+        SLIDE_LABEL("Slider label", Kind.TYPE, 66, 50, 58, 40, 16, "FFFFE2E6", "00000000", 0, 0),
+        TARGET("Slider arrows", Kind.ICON, 97, 50, 14, 39, 23, "FFFF677B", "00000000", 0, 0),
+        PANEL("PIN panel", Kind.SURFACE, 50, 50, 88, 396, 0, "FF1A0D12", "FF733040", 1, 24),
+        PIN_STATUS("PIN prompt and dots", Kind.TYPE, 50, 3, 92, 61, 22, "FFFFEBED", "00000000", 0, 0),
+        KEY("PIN keys", Kind.SURFACE, 50, 50, 91, 59, 0, "FF301A21", "FF793743", 1, 14),
+        KEY_LABEL("PIN key labels", Kind.TYPE, 50, 50, 92, 55, 24, "FFFFDFE4", "00000000", 0, 0);
 
         final String title, fill, edge;
         final Kind kind;
@@ -103,8 +103,8 @@ final class Design {
             keys[i]=new Look(p,Part.KEY,keyPrefix(i),get(Part.KEY));
             keyLabels[i]=new Look(p,Part.KEY_LABEL,keyPrefix(i),get(Part.KEY_LABEL));
         }
-        top=glass?0xFF324956:color(p.getString("top","FF22382F")); bottom=glass?0xFF0B151C:color(p.getString("bottom","FF0D1513"));
-        veil=glass?0xB9000C15:color(p.getString("veil","A8000000"));
+        top=color(p.getString("top","FF2E1119")); bottom=color(p.getString("bottom","FF100C0E"));
+        veil=glass?0xB914080D:color(p.getString("veil","A8000000"));
         wallpaper=p.getString("wallpaper",""); fit=p.getString("fit","Crop");
         presetWallpaper=Themes.wallpaperResource(p.getString(Themes.WALLPAPER_PRESET,""));
     }

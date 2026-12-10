@@ -98,7 +98,7 @@ final class LockFace extends ViewGroup {
         if (time.isEmpty()) time=android.text.format.DateFormat.is24HourFormat(c)?"HH:mm":"h:mm";
         clock=format(time,"HH:mm"); date=format(p.getString(glass==null?"date.pattern":GlassOptions.DATE_PATTERN,"EEEE, MMMM d"),"EEE, MMM d");
         for (int i=0;i<cells.length;i++) cells[i]=new RectF();
-        setWillNotDraw(false); setBackgroundColor(0xff101715);
+        setWillNotDraw(false); setBackgroundColor(0xff100c0e);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         active=c.getSystemService(PowerManager.class).isInteractive();
         if (preview) battery=PowerReading.SAMPLE;
@@ -355,7 +355,7 @@ final class LockFace extends ViewGroup {
     private void focus(Canvas cv,RectF r,View v) {
         if (!v.isPressed() && (isInTouchMode() || !v.isFocused())) return;
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG); paint.setStyle(Paint.Style.STROKE);
-        paint.setColor(0xbfe8f9df); paint.setStrokeWidth(2*density);
+        paint.setColor(0xbfffa4af); paint.setStrokeWidth(2*density);
         RectF box=new RectF(r); box.inset(density,density); cv.drawRoundRect(box,10*density,10*density,paint);
     }
     @Override protected void onDraw(Canvas cv) {

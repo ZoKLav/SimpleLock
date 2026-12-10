@@ -48,7 +48,7 @@ final class GlassWallpaper {
             scale=fit;
             position(w,h);
             background=new LinearGradient(0,0,w*.72f,h,
-                new int[]{0xFF082336,0xFF123F54,0xFF0A1C2F},null,Shader.TileMode.CLAMP);
+                new int[]{0xFF1F0B12,0xFF38131F,0xFF11090E},null,Shader.TileMode.CLAMP);
             darkening=new LinearGradient(0,0,0,h,new int[]{0x27000000,0x00000000,0x67000000},
                 new float[]{0,.52f,1},Shader.TileMode.CLAMP);
         }
@@ -92,14 +92,14 @@ final class GlassWallpaper {
         Canvas c=new Canvas(bitmap);
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setShader(new LinearGradient(14,0,356,760,
-            new int[]{0xFF071737,0xFF0E3768,0xFF0A5066,0xFF081C36,0xFF040D24},
+            new int[]{0xFF130910,0xFF38111F,0xFF541321,0xFF211016,0xFF0D090C},
             new float[]{0,.26f,.52f,.78f,1},Shader.TileMode.CLAMP));
         c.drawRect(0,0,420,760,p);
 
-        p.setShader(new RadialGradient(343,368,330,new int[]{0xA548E2CF,0x4D24BDCD,0x0024BDCD},
+        p.setShader(new RadialGradient(343,368,330,new int[]{0xA5F03751,0x4DB32642,0x00B32642},
             new float[]{0,.45f,1},Shader.TileMode.CLAMP));
         c.drawRect(0,0,420,760,p);
-        p.setShader(new RadialGradient(40,241,255,new int[]{0x83699FFF,0x274988FA,0x004988FA},
+        p.setShader(new RadialGradient(40,241,255,new int[]{0x83F2586D,0x27BF2948,0x00BF2948},
             new float[]{0,.56f,1},Shader.TileMode.CLAMP));
         c.drawRect(0,0,420,760,p);
 
@@ -109,7 +109,7 @@ final class GlassWallpaper {
         sweep.cubicTo(273,285,149,375,-37,620);
         sweep.close();
         p.setShader(new LinearGradient(90,309,191,518,
-            new int[]{0x1943DCFE,0xA86AF8E4,0x8B24BFC6,0x0013D8B3},
+            new int[]{0x19FD596C,0xA8FF5265,0x8BC92B47,0x00BD2441},
             new float[]{0,.43f,.62f,1},Shader.TileMode.CLAMP));
         c.drawPath(sweep,p);
 
@@ -119,7 +119,7 @@ final class GlassWallpaper {
         sweep.cubicTo(288,364,271,504,-41,664);
         sweep.close();
         p.setShader(new LinearGradient(144,357,237,610,
-            new int[]{0x1FA3F7FF,0x7E22CDD5,0x51367BD9,0x003E86F6},null,Shader.TileMode.CLAMP));
+            new int[]{0x1FFF7F91,0x7EDC344E,0x51B82345,0x00C22D4A},null,Shader.TileMode.CLAMP));
         c.drawPath(sweep,p);
 
         sweep.reset();
@@ -128,7 +128,7 @@ final class GlassWallpaper {
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeWidth(1.6f);
         p.setShader(new LinearGradient(0,440,390,312,
-            new int[]{0x0072B9EF,0x94BBFFF8,0x0472FFE5},null,Shader.TileMode.CLAMP));
+            new int[]{0x00EE4057,0x94FFC2C9,0x04FF6074},null,Shader.TileMode.CLAMP));
         c.drawPath(sweep,p);
         return bitmap;
     }

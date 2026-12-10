@@ -60,41 +60,42 @@ final class GlassOptions {
     }
 
     enum Tone {
-        HEADER("headerColor","Header tint","C10F1B28"),
-        HEADER_RIM("headerRim","Header edge","B0C6DBE6"),
-        STATUS_SURFACE("statusColor","Status bar tint","B00C1928"),
-        STATUS_TEXT("statusText","Status bar icons and text","FFEEF9FC"),
-        CLOCK("clockColor","Clock text","FFF5FEFF"),
-        DATE("dateColor","Date text","FFCEEBF5"),
-        FLIP_CARD("flipCard","Flip card tint","FF243746"),
-        FLIP_EDGE("flipEdge","Flip card edge","FF557280"),
-        FOOTER("footerColor","Footer tint","E0172430"),
-        FOOTER_RIM("footerRim","Footer edge","A9CEDFE6"),
-        CHANNEL("channelColor","Channel tint","FF152B42"),
-        CHANNEL_RIM("channelRim","Channel rim","FF97BCD0"),
-        HANDLE("handleColor","Handle tint","FFD8F3FB"),
-        HANDLE_RIM("handleRim","Handle rim","FF53768E"),
-        ARROW("arrowColor","Handle arrow","FF224358"),
-        SLIDE_LABEL("sliderLabelColor","Slider text","FFDAF4FF"),
-        FILLED("chargeColor","Lit battery bars","FF53EF86"),
-        LOW("lowChargeColor","Low battery bars","FFEAA254"),
-        UNLIT("unlitColor","Unlit battery bars","FF223541"),
-        SHELL("batteryColor","Battery casing","FF718A99"),
-        POWER_TEXT("batteryText","Battery text","FFE9F8F3"),
-        PIN_VEIL("pinVeil","Wallpaper tint behind PIN","95051120"),
-        PIN_PANEL("pinPanel","PIN panel tint","DE0E253A"),
-        PIN_KEY("pinKey","PIN key tint","A035536B"),
-        PIN_PRESS("pinPress","Pressed key tint","D832728F"),
-        PIN_TEXT("pinText","PIN text","FFF5FEFF"),
-        ICE("iceColor","ICE button tint","A722435A");
+        HEADER("headerColor","Header tint","C10F1B28","DB191013"),
+        HEADER_RIM("headerRim","Header edge","B0C6DBE6","CC9B3446"),
+        STATUS_SURFACE("statusColor","Status bar tint","B00C1928","CD160D10"),
+        STATUS_TEXT("statusText","Status bar icons and text","FFEEF9FC","FFF9DCE0"),
+        CLOCK("clockColor","Clock text","FFF5FEFF","FFFFEDF0"),
+        DATE("dateColor","Date text","FFCEEBF5","FFF0B8C1"),
+        FLIP_CARD("flipCard","Flip card tint","FF243746","FF2F161D"),
+        FLIP_EDGE("flipEdge","Flip card edge","FF557280","FF8C3545"),
+        FOOTER("footerColor","Footer tint","E0172430","E51D1015"),
+        FOOTER_RIM("footerRim","Footer edge","A9CEDFE6","CBA13B50"),
+        CHANNEL("channelColor","Channel tint","FF152B42","FF231116"),
+        CHANNEL_RIM("channelRim","Channel rim","FF97BCD0","FFC23B50"),
+        HANDLE("handleColor","Handle tint","FFD8F3FB","FFEF4059"),
+        HANDLE_RIM("handleRim","Handle rim","FF53768E","FF9D273C"),
+        ARROW("arrowColor","Handle arrow","FF224358","FF3D101A"),
+        SLIDE_LABEL("sliderLabelColor","Slider text","FFDAF4FF","FFFFE0E5"),
+        FILLED("chargeColor","Lit battery bars","FF53EF86","FFF3445D"),
+        LOW("lowChargeColor","Low battery bars","FFEAA254","FFF78260"),
+        UNLIT("unlitColor","Unlit battery bars","FF223541","FF351A23"),
+        SHELL("batteryColor","Battery casing","FF718A99","FF683841"),
+        POWER_TEXT("batteryText","Battery text","FFE9F8F3","FFFCE4E8"),
+        PIN_VEIL("pinVeil","Wallpaper tint behind PIN","95051120","9F17090E"),
+        PIN_PANEL("pinPanel","PIN panel tint","DE0E253A","DF241015"),
+        PIN_KEY("pinKey","PIN key tint","A035536B","C23B1B25"),
+        PIN_PRESS("pinPress","Pressed key tint","D832728F","E7892A40"),
+        PIN_TEXT("pinText","PIN text","FFF5FEFF","FFFFE8EB"),
+        ICE("iceColor","ICE button tint","A722435A","C94D202B");
 
         final String key,title,initial;
-        final int initialColor;
-        Tone(String key,String title,String initial) {
+        // The existing gradient stops use this color as their brightness reference.
+        final int referenceColor;
+        Tone(String key,String title,String reference,String initial) {
             this.key="glass."+key;
             this.title=title;
             this.initial=initial;
-            this.initialColor=(int)Long.parseLong(initial,16);
+            this.referenceColor=(int)Long.parseLong(reference,16);
         }
     }
 
@@ -134,14 +135,14 @@ final class GlassOptions {
     /** Recolor a shaded material without losing the light and dark stops in its original ramp. */
     int[] ramp(Tone item,int... standard) {
         int chosen=color(item);
-        if (chosen==item.initialColor) return standard;
-        for (int i=0;i<standard.length;i++) standard[i]=recolor(standard[i],item.initialColor,chosen);
+        if (chosen==item.referenceColor) return standard;
+        for (int i=0;i<standard.length;i++) standard[i]=recolor(standard[i],item.referenceColor,chosen);
         return standard;
     }
 
     int shade(Tone item,int standard) {
         int chosen=color(item);
-        return chosen==item.initialColor?standard:recolor(standard,item.initialColor,chosen);
+        return chosen==item.referenceColor?standard:recolor(standard,item.referenceColor,chosen);
     }
 
     private static int recolor(int stop,int initial,int chosen) {

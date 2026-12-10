@@ -23,13 +23,14 @@ abstract class SettingsPage extends Activity implements SharedPreferences.OnShar
         backgroundTop=blend(background,proposedTop,.36f);
         if (Math.abs(Color.luminance(backgroundTop)-Color.luminance(background))>.07f)
             backgroundTop=blend(background,proposedTop,.12f);
-        surface=opaque(design.glass?0xFF283D49:design.get(Design.Part.TRACK).fill,background);
-        int wantedInk=opaque(design.glass?0xFFF5FAFC:design.get(Design.Part.CLOCK).fill,background);
+        GlassOptions glass=design.glass?new GlassOptions(p):null;
+        surface=opaque(glass!=null?glass.color(GlassOptions.Tone.PIN_PANEL):design.get(Design.Part.TRACK).fill,background);
+        int wantedInk=opaque(glass!=null?glass.color(GlassOptions.Tone.CLOCK):design.get(Design.Part.CLOCK).fill,background);
         ink=readable(wantedInk,background);
         onSurface=readable(wantedInk,surface);
         muted=readable(blend(ink,background,.23f),background);
         surfaceMuted=readable(blend(onSurface,surface,.23f),surface);
-        accent=opaque(design.glass?0xFFB5D2DC:design.get(Design.Part.THUMB).fill,background);
+        accent=opaque(glass!=null?glass.color(GlassOptions.Tone.HANDLE):design.get(Design.Part.THUMB).fill,background);
         onAccent=readable(background,accent);
         lightBars=readable(Color.WHITE,background)==Color.BLACK;
     }
